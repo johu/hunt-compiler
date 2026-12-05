@@ -115,6 +115,11 @@ also protect clips from cleanup. Themed compilations are designed but not built.
 * Daytime brightness: the shadow lift now fades out with bright highlights (p95 luma 0.60 -> 0.85, sunny sky = no lift)
   and the target is 0.28. Martini daytime scene: +13 % -> +3 % brighter than the raw clip.
 
+## Martini decisions (round 8)
+Scene #014 excluded; scenes #004 and #005 trimmed by 8 s at the start (quiet lead-in; action at ~19-21 s of the 25 s clip).
+Teammates for martini (roster entries restricted with `dirs: ["martini"]`): <names> (no periods given, so the whole video); the cyclone trio is pinned to `dirs: ["cyclone"]`.
+`dirs` is a new optional roster field.
+
 ## Description size (YouTube limit 5000 bytes)
 Chapters + credits can exceed it on big directories. Therefore: (1) at most `music_max_unique` = 12
 different songs per video (a seeded subset that is cycled), which bounds the credit block; (2) chapters

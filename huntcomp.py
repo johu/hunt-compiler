@@ -131,6 +131,7 @@ class Scene:
     number: int = 0                               # stable number in the full plan
     sid: str = ""                                 # stable id = id of the scene's first clip
     excluded: bool = False
+    trim: tuple = None                            # (seconds cut from start, from end) if trimmed
     tags: list = field(default_factory=list)
     new_game: bool = True                         # False: same match as previous scene
 
@@ -158,6 +159,7 @@ def load_curation(name):
     cur = json.loads(p.read_text()) if p.exists() else {}
     cur.setdefault("exclude", {})     # scene id -> note
     cur.setdefault("tags", {})        # tag -> {scene id -> note}
+    cur.setdefault("trim", {})        # scene id -> {"start": s, "end": s, "note": ...}
     return cur
 
 
@@ -165,6 +167,32 @@ def save_curation(name, cur):
     p = curation_path(name)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(cur, indent=1, ensure_ascii=False, sort_keys=True))
+
+
+def apply_trim(sc, start=0.0, end=0.0, min_left=3.0):
+    """Cut seconds from the start and end of a scene, across merged clips."""
+    segs, cut = [], start
+    for clip, t0, t1 in sc.segs:
+        L = t1 - t0
+        if cut >= L - 0.05:
+            cut -= L
+            continue
+        segs.append((clip, t0 + cut, t1))
+        cut = 0.0
+    cut = end
+    while segs and cut > 0:
+        clip, t0, t1 = segs[-1]
+        L = t1 - t0
+        if cut >= L - 0.05:
+            cut -= L
+            segs.pop()
+            continue
+        segs[-1] = (clip, t0, t1 - cut)
+        cut = 0.0
+    dur = sum(b - a for _, a, b in segs)
+    if dur < min_left:
+        sys.exit(f"trim would leave only {dur:.1f}s of scene #{sc.number:03d} - refusing")
+    sc.segs, sc.dur, sc.trim = segs, dur, (start, end)
 
 
 def mark_games(scenes, cfg):
@@ -605,6 +633,9 @@ def debug_cfg(cfg):
 
 def scene_status(sc):
     bits = (["EXCLUDED"] if sc.excluded else []) + [t.upper() for t in sc.tags]
+    if sc.trim:
+        bits.append("TRIM " + " ".join(x for x in (f"-{sc.trim[0]:g}s START" if sc.trim[0] else "",
+                                                    f"-{sc.trim[1]:g}s END" if sc.trim[1] else "") if x))
     return "  \u00b7  ".join(bits)
 
 
@@ -652,20 +683,25 @@ def build_debug(cfg, name, all_scenes, work, out_root):
     print(f"debug video: {mp4}  ({fmt_t(t)}, {mp4.stat().st_size / 1e6:.0f} MB)\nindex: {tsv}")
 
 
-def curate(cmd, args, note, all_scenes, name):
+def curate(cmd, args, note, all_scenes, name, trim_start=None, trim_end=None):
     """exclude, include, tag, untag, marks; numbers refer to the full plan."""
     cur = load_curation(name)
     by_num = {sc.number: sc for sc in all_scenes}
     if cmd == "marks":
-        print(f"{name}: excluded {len(cur['exclude'])}, tags: "
+        print(f"{name}: excluded {len(cur['exclude'])}, trimmed {len(cur['trim'])}, tags: "
               + (", ".join(f"{t} ({len(v)})" for t, v in cur["tags"].items()) or "none"))
         for sc in all_scenes:
+            t_ = cur["trim"].get(sc.sid)
+            if t_:
+                sc.trim = (t_.get("start", 0) or 0, t_.get("end", 0) or 0)
             st = scene_status(sc)
             if st:
                 note_ = cur["exclude"].get(sc.sid) or next((v[sc.sid] for v in cur["tags"].values() if sc.sid in v), "")
                 print(f"  #{sc.number:03d} {sc.start:%Y-%m-%d %H:%M:%S}  {st}  {note_}")
         return
     tag = None
+    if cmd in ("trim", "untrim") and False:
+        pass
     if cmd in ("tag", "untag"):
         if not args:
             sys.exit(f"usage: {cmd} <tagname> <scene numbers...>")
@@ -687,6 +723,18 @@ def curate(cmd, args, note, all_scenes, name):
             cur["exclude"].pop(sc.sid, None)
         elif cmd == "tag":
             cur["tags"].setdefault(tag, {})[sc.sid] = note
+        elif cmd == "trim":
+            if trim_start is None and trim_end is None:
+                sys.exit("trim needs --start SECONDS and/or --end SECONDS")
+            t = cur["trim"].setdefault(sc.sid, {})
+            if trim_start is not None:
+                t["start"] = trim_start
+            if trim_end is not None:
+                t["end"] = trim_end
+            if note:
+                t["note"] = note
+        elif cmd == "untrim":
+            cur["trim"].pop(sc.sid, None)
         elif cmd == "untag":
             cur["tags"].get(tag, {}).pop(sc.sid, None)
             if tag in cur["tags"] and not cur["tags"][tag]:
@@ -757,9 +805,11 @@ def split_parts(scenes, cfg):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dir")
-    ap.add_argument("stage", choices=["plan", "segments", "mix", "thumb", "clean-work", "debug", "exclude", "include", "tag", "untag", "marks", "all"])
+    ap.add_argument("stage", choices=["plan", "segments", "mix", "thumb", "clean-work", "debug", "exclude", "include", "tag", "untag", "trim", "untrim", "marks", "all"])
     ap.add_argument("args", nargs="*", help="exclude/include: scene numbers; tag/untag: tagname then scene numbers")
-    ap.add_argument("--note", default="", help="note stored with exclude/tag")
+    ap.add_argument("--note", default="", help="note stored with exclude/tag/trim")
+    ap.add_argument("--start", type=float, help="trim: seconds to cut from the START of the scene(s)")
+    ap.add_argument("--end", type=float, help="trim: seconds to cut from the END of the scene(s)")
     ap.add_argument("--no-music", action="store_true", help="mix with original game gain, no music")
     ap.add_argument("--music-dir", help="override [paths].music_dir")
     ap.add_argument("--out", help="override [paths].output_root")
@@ -798,9 +848,13 @@ def main():
         sc.excluded = sc.sid in cur["exclude"]
         sc.tags = sorted(t for t, v in cur["tags"].items() if sc.sid in v)
     cpath.write_text(json.dumps(cache))
-    if a.stage in ("exclude", "include", "tag", "untag", "marks"):
-        curate(a.stage, a.args, a.note, all_scenes, name)
+    if a.stage in ("exclude", "include", "tag", "untag", "trim", "untrim", "marks"):
+        curate(a.stage, a.args, a.note, all_scenes, name, a.start, a.end)
         return
+    for sc in all_scenes:
+        t = cur["trim"].get(sc.sid)
+        if t and (t.get("start") or t.get("end")):
+            apply_trim(sc, t.get("start", 0.0) or 0.0, t.get("end", 0.0) or 0.0)
     scenes = [sc for sc in all_scenes if not sc.excluded]         # what gets built
     mark_games(scenes, cfg)                                        # same-game logic among the kept scenes
     if a.limit:
@@ -820,7 +874,8 @@ def main():
         tag = (f"  #{sc.number:03d} {sc.start:%Y-%m-%d %H:%M:%S}  v{sc.version:<6} {sc.dur:6.1f}s  "
                f"{len(sc.segs)} clip(s){flag}"
                + (f"  grade g{sc.grade[0]} c{sc.grade[1]}" if sc.grade else "")
-               + (f"  tags: {','.join(sc.tags)}" if sc.tags else ""))
+               + (f"  tags: {','.join(sc.tags)}" if sc.tags else "")
+               + (f"  TRIM {scene_status(sc).split('TRIM ')[1]}" if sc.trim else ""))
         print(tag)
         for o in sc.overlaps:
             print("       ", o)
@@ -887,7 +942,7 @@ def song_display(credit, track):
     return sname.replace(" - ", " \u00b7 ", 1)
 
 
-def load_teammates(dates, order="alphabetical"):
+def load_teammates(dates, order="alphabetical", dirname=None):
     """Names from data/teammates.json, each with an optional from/to period.
     Listed when a scene date of the video falls inside the period; no period = always."""
     p = ROOT / "data/teammates.json"
@@ -897,6 +952,8 @@ def load_teammates(dates, order="alphabetical"):
     for t in json.loads(p.read_text()).get("teammates", []):
         lo = dt.date.fromisoformat(t["from"]) if t.get("from") else dt.date.min
         hi = dt.date.fromisoformat(t["to"]) if t.get("to") else dt.date.max
+        if t.get("dirs") and dirname not in t["dirs"]:      # optional: only for these directories
+            continue
         if any(lo <= d <= hi for d in dates) and t["name"] not in out:
             out.append(t["name"])
     return sorted(out, key=str.casefold) if order == "alphabetical" else out
@@ -1089,7 +1146,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
             t += vdur(card) + vdur(scene)
         t_outro = t        # outro cards start here (chapter 'Outro')
         O = cfg["outro"]
-        team = load_teammates([sc.start.date() for sc in psc], O["teammates_sort"])
+        team = load_teammates([sc.start.date() for sc in psc], O["teammates_sort"], name)
         if team:
             tcd = songs_card_s(cfg, len(team))
             tpng = seg_dir / f"team_{h8(team, cfg['text'], O['teammates_header'])}.png"

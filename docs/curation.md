@@ -24,11 +24,14 @@ huntcomp DIR exclude 7 12 [--note "bad audio"]     # blocklist (removed from the
 huntcomp DIR include 7                              # undo
 huntcomp DIR tag wallbang 3 9 [--note "..."]        # collect for a theme (any tag name)
 huntcomp DIR untag wallbang 3
-huntcomp DIR marks                                  # list exclusions and tags
+huntcomp DIR trim 4 5 --start 8 [--end 2] [--note "..."]   # cut seconds from the start/end of a scene
+huntcomp DIR untrim 4
+huntcomp DIR marks                                  # list exclusions, trims and tags
 ```
 Excluded scenes are dropped before building; the "same game / new game" decision (plain fade vs. date card)
 is recomputed among the remaining scenes. Re-run `segments`/`mix`/`all` afterwards (cached segments are reused).
-Scene-level only: to drop one clip of an overlapping chain, exclude the scene.
+Trims are stored per scene id (`trim: {start, end, note}`), applied across merged clips, shown in `plan` and in the
+debug video (`TRIM -8s START`); a trim that would leave < 3 s is refused. Scene-level only: to drop one clip of an overlapping chain, exclude the scene.
 
 ## Cleanup interaction (`cleanup.py`)
 * Clips of **tagged** scenes are **protected**: never moved or deleted, until the tag is removed (`untag`),
@@ -41,3 +44,8 @@ Scene-level only: to drop one clip of an overlapping chain, exclude the scene.
 Collect all scenes with tag X across all directories, chronological, one video with the same look
 (intro = theme name, date card + weapon name per scene, outro with music/teammates). Needs: multi-directory
 scene loading, weapon name on the card, a manifest entry per theme. Build after tagging has started.
+
+## Trimming guidance (from martini)
+NVIDIA clips are ~25 s with the action (gunshots) at about **19-21 s**: ~18 s of quiet lead-up precede it. Per-second
+audio levels (peak dB) show this clearly; scenes 4 and 5 were trimmed by 8 s (action then at ~11-13 s of the scene).
+To suggest a trim for other scenes, look for the first second whose peak exceeds about -12 dB.
