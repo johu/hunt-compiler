@@ -4,6 +4,7 @@
   huntcomp.py DIR plan             # show scenes, overlaps, versions
   huntcomp.py DIR segments         # stage 1: encode intro, cards, scenes
   huntcomp.py DIR mix [--no-music] # stage 2: music + final mp4 per part
+  huntcomp.py DIR thumb            # only regenerate the thumbnail(s)
   huntcomp.py DIR all              # both stages
 
 Sources are never modified; settings live in config.toml.
@@ -256,7 +257,7 @@ def card_spec(cfg, seg_dir, sc, show):
     if show:
         lines = [(date_text(sc.start), "date_size", "date_tracking", "#FFFFFF")]
         if sc.version:
-            lines.append((f"HUNT: SHOWDOWN  \u00b7  UPDATE {sc.version}", "version_size",
+            lines.append((f"UPDATE {sc.version}", "version_size",
                           "version_tracking", cfg["text"]["version_color"]))
         png = seg_dir / f"card_{h8(lines, cfg['text'])}.png"
         dur, tf = T["card_s"], T["card_text_fade_s"]
@@ -265,6 +266,19 @@ def card_spec(cfg, seg_dir, sc, show):
         png = seg_dir / "gap.png"
         dur, tf = T["gap_black_s"], 0
     return png, png.with_suffix(f".{h8(dur, tf, cfg['video'])}.mkv"), lines, dur, tf
+
+
+def intro_lines(cfg, name, pi, nparts):
+    c = cfg["text"]["version_color"]
+    lines = [(weapon_display(name), "intro_size", "intro_tracking", "#FFFFFF"),
+             ("HUNT: SHOWDOWN", "version_size", "version_tracking", c)]
+    if nparts > 1:
+        lines.append((f"PART {pi:02d}", "version_size", "version_tracking", c))
+    return lines
+
+
+def part_base(name, pi, psc):
+    return f"{name} - part {pi:02d} ({psc[0].start.date()} to {psc[-1].start.date()})"
 
 
 def outro_spec(cfg, seg_dir):
@@ -357,6 +371,100 @@ def vdur(path):
                       "-of", "csv=p=0", path]).stdout.strip())
 
 
+# --- thumbnail ---
+def pick_frame(cfg, scenes):
+    """Return (clip, t) of the best frame: sharp, contrasty, medium brightness."""
+    T = cfg["thumbnail"]
+    n = len(scenes)
+    k = min(n, T["max_scenes_sampled"])
+    picks = sorted({int(i * n / k) for i in range(k)})
+    best, best_score = None, -1.0
+    for si in picks:
+        clip, t0, t1 = scenes[si].segs[0]
+        for fr in (0.3, 0.5, 0.7)[:T["candidates_per_scene"]]:
+            t = t0 + (t1 - t0) * fr
+            r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(clip.path),
+                                "-frames:v", "1", "-vf", "scale=320:180", "-pix_fmt", "gray",
+                                "-f", "rawvideo", "-"], capture_output=True)
+            if len(r.stdout) != 320 * 180:
+                continue
+            g = np.frombuffer(r.stdout, dtype=np.uint8).reshape(180, 320).astype(np.float32)
+            sharp = np.abs(np.diff(g, axis=1)).mean() + np.abs(np.diff(g, axis=0)).mean()
+            pen = min(1.0, abs(g.mean() - 100) / 100)
+            score = (sharp + 0.15 * g.std()) * (1 - 0.7 * pen)
+            if score > best_score:
+                best, best_score = (clip, t), score
+    return best
+
+
+def make_thumbnail(cfg, name, pi, nparts, psc, out_jpg, work):
+    from PIL import ImageFilter
+    T, tcfg = cfg["thumbnail"], cfg["text"]
+    W, H = T["width"], T["height"]
+    clip, t = pick_frame(cfg, psc)
+    frame = work / f"thumb_frame_{pi:02d}.png"
+    run(["ffmpeg", "-y", "-v", "error", "-ss", f"{t:.3f}", "-i", clip.path, "-frames:v", "1",
+         "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", frame])
+    img = Image.open(frame).convert("RGB")
+    # darken the text side and the bottom
+    xs = np.linspace(0, 1, W)[None, :]
+    ys = np.linspace(0, 1, H)[:, None]
+    a = np.clip(0.80 * (1 - xs / 0.80), 0, 0.80) + 0.55 * np.clip((ys - 0.5) / 0.5, 0, 1)
+    a = np.clip(a, 0, 0.88)
+    arr = np.asarray(img, dtype=np.float32) * (1 - a[..., None])
+    img = Image.fromarray(arr.astype(np.uint8))
+
+    fpath = str(ROOT / tcfg["font"])
+    title = weapon_display(name)
+    size, trk = T["name_size"], 0.06
+    while size > 60:
+        f = ImageFont.truetype(fpath, size)
+        if tracked_width(title, f, size * trk) <= T["name_max_w"] * W:
+            break
+        size -= 6
+    big = ImageFont.truetype(fpath, size)
+    small = ImageFont.truetype(fpath, 58)
+    sub = ImageFont.truetype(fpath, 52)
+    versions = [sc.version for sc in psc if sc.version]
+    years = sorted({sc.start.year for sc in psc})
+    sub_txt = (f"{years[0]}" if len(years) == 1 else f"{years[0]} - {years[-1]}")
+    if versions:
+        v0, v1 = versions[0], versions[-1]
+        sub_txt += f"   \u00b7   UPDATE {v0}" + (f" - {v1}" if v1 != v0 else "")
+
+    def left(d, text, font, x, base, tr, fill):
+        for ch in text:
+            d.text((x, base), ch, font=font, fill=fill, anchor="ls")
+            x += font.getlength(ch) + tr
+
+    layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    mx, bottom = 80, H - 85
+    y_sub = bottom
+    y_line = y_sub - 52 - 22
+    y_name = y_line - 24
+    y_small = y_name - size * 0.78 - 26
+    left(d, sub_txt, sub, mx, y_sub, 52 * 0.14, tcfg["version_color"])
+    d.rectangle([mx, y_line, mx + 150, y_line + 6], fill=cfg["intro"]["accent"])
+    left(d, title, big, mx, y_name, size * trk, "#FFFFFF")
+    left(d, "HUNT: SHOWDOWN", small, mx + 4, y_small, 58 * 0.30, "#CFCFCF")
+    if nparts > 1:
+        pf = ImageFont.truetype(fpath, 64)
+        txt = f"PART {pi:02d}"
+        w = tracked_width(txt, pf, 64 * 0.2)
+        d.rectangle([W - mx - w - 48, 52, W - mx, 52 + 96], fill=(255, 255, 255, 235))
+        left(d, txt, pf, W - mx - w - 24, 52 + 74, 64 * 0.2, "#101010")
+    shadow = layer.copy().filter(ImageFilter.GaussianBlur(10))
+    sh_a = shadow.split()[3].point(lambda v: int(v * 0.8))
+    black = Image.new("RGBA", (W, H), (0, 0, 0, 255))
+    base_img = img.convert("RGBA")
+    base_img.paste(black, (0, 0), sh_a)
+    base_img.alpha_composite(layer)
+    out_jpg.parent.mkdir(parents=True, exist_ok=True)
+    base_img.convert("RGB").save(out_jpg, quality=T["quality"], optimize=True)
+    return clip, t
+
+
 # --- main ---
 def load_clips(src, cache):
     clips = []
@@ -389,7 +497,7 @@ def split_parts(scenes, cfg):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dir")
-    ap.add_argument("stage", choices=["plan", "segments", "mix", "all"])
+    ap.add_argument("stage", choices=["plan", "segments", "mix", "thumb", "all"])
     ap.add_argument("--no-music", action="store_true", help="mix with original game gain, no music")
     ap.add_argument("--music-dir", help="override [paths].music_dir")
     ap.add_argument("--out", help="override [paths].output_root")
@@ -445,9 +553,7 @@ def main():
         total = sum(len(p) for p in parts)
         n = 0
         for pi, psc in enumerate(parts, 1):
-            lines = [(weapon_display(name), "intro_size", "intro_tracking", "#FFFFFF")]
-            if nparts > 1:
-                lines.append((f"PART {pi:02d}", "version_size", "version_tracking", cfg["text"]["version_color"]))
+            lines = intro_lines(cfg, name, pi, nparts)
             png = seg_dir / f"intro_{pi:02d}_{h8(lines, cfg['text'], cfg['intro'])}.png"
             if not png.exists():
                 make_card(cfg, png, lines, accent_line=W * 0.12)
@@ -468,6 +574,13 @@ def main():
                 make_card(cfg, opng, olines, accent_line=W * 0.12)
             O = cfg["outro"]
             render_card(cfg, opng, omkv, O["duration_s"], O["fade_in_s"], O["fade_out_s"])
+
+    if a.stage == "thumb":
+        out_root = P(cfg["paths"]["output_root"]) / name
+        for pi, psc in enumerate(parts, 1):
+            jpg = out_root / f"{part_base(name, pi, psc)}.thumbnail.jpg"
+            clip, t = make_thumbnail(cfg, name, pi, len(parts), psc, jpg, work)
+            print(f"thumbnail -> {jpg} (frame from {clip.path.name} @ {t:.1f}s)")
 
     if a.stage in ("mix", "all"):
         mix_parts(cfg, name, parts, work, seg_dir, a.no_music, cache, cpath, clips, a.only)
@@ -593,9 +706,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
 
     for pi, psc in enumerate(parts, 1):
         # sequence of files + chapters
-        lines = [(weapon_display(name), "intro_size", "intro_tracking", "#FFFFFF")]
-        if len(parts) > 1:
-            lines.append((f"PART {pi:02d}", "version_size", "version_tracking", cfg["text"]["version_color"]))
+        lines = intro_lines(cfg, name, pi, len(parts))
         intro = next(seg_dir.glob(f"intro_{pi:02d}_{h8(lines, cfg['text'], cfg['intro'])}.mkv"))
         seq, chapters, t = [intro], [(0.0, "Intro")], vdur(intro)
         for si, sc in enumerate(psc):
@@ -654,8 +765,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         if chapters:
             chapters[0] = (0.0, chapters[0][1])
         D = t
-        first, last = psc[0].start.date(), psc[-1].start.date()
-        base = f"{name} - part {pi:02d} ({first} to {last})"
+        base = part_base(name, pi, psc)
         mp4 = out_root / f"{base}.mp4"
         lst = work / f"concat_{pi:02d}.txt"
         lst.write_text("".join(f"file '{f}'\n" for f in seq))
@@ -719,6 +829,9 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
             "music": [u.name for u in used], "uploaded": False}
         manifest_p.write_text(json.dumps(manifest, indent=1))
         print(f"  -> {mp4}")
+        jpg = out_root / f"{base}.thumbnail.jpg"
+        clip_, t_ = make_thumbnail(cfg, name, pi, len(parts), psc, jpg, work)
+        print(f"  -> {jpg} (frame from {clip_.path.name} @ {t_:.1f}s)")
 
 
 if __name__ == "__main__":

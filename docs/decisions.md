@@ -33,12 +33,12 @@ NVIDIA saves N seconds around each kill, so consecutive kills overlap (verified:
 Feedback round 1 (cyclone review): fades were too fast, the first two clips were the same
 game and did not need a date card.
 * **Same game** (next scene starts <= `same_game_gap_min` = 10 min after the previous
-  one ended): plain dip-to-black, scene fades out 1.0 s, black hold 0.4 s (`gap_black_s`),
-  next scene fades in 1.0 s. **No text.** Game audio fades with the picture.
+  one ended): plain dip-to-black, scene fades out 1.5 s, black hold 0.6 s (`gap_black_s`),
+  next scene fades in 1.5 s. **No text.** Game audio fades with the picture.
 * **New game** (longer gap, new day, or first scene of a part): fade out 1.0 s, black
-  **date card** 2.0 s, fade in 1.0 s.
-  Card = two lines, centred: big date (`14 NOVEMBER 2023`), small grey
-  `HUNT: SHOWDOWN · UPDATE 1.14` (see `docs/hunt-versions.md`). Font: Bebas Neue (OFL),
+  **date card** 3.0 s, fade in 1.5 s.
+  Card = two lines, centred: big date (`14 NOVEMBER 2023`), small grey `UPDATE 1.14`
+  (game name moved to the intro; see `docs/hunt-versions.md`). Font: Bebas Neue (OFL),
   tracked caps, rendered with Pillow.
 * "Same game" is a time heuristic (Hunt matches last up to ~40 min, but clips 26 min apart
   were judged different games by the user). `plan` prints `NEW GAME` / `same game` per
@@ -47,8 +47,9 @@ game and did not need a date card.
 
 ## Intro
 Black, weapon name centred (directory name uppercased, overrides in
-`data/weapon_names.json`), thin white line below, 3.0 s, fade in 0.8 s / out 0.6 s.
-Multi-part videos add a small `PART 02` line.
+`data/weapon_names.json`), thin white line below, small grey `HUNT: SHOWDOWN` under it,
+4.5 s, fade in 1.2 s / out 1.0 s. Multi-part videos add a small `PART 02` line.
+(Feedback round 3: game name moved here from the date cards; everything got more time.)
 
 ## Outro
 Two cards at the end of every part (config `[outro]`):
@@ -57,11 +58,22 @@ Two cards at the end of every part (config `[outro]`):
    Length = 2.5 s + 0.9 s per song (max 10 s). Layout scales: 1-3 songs large, up to 8 one
    column, more in two columns, max 20 listed then `+ N MORE TRACKS · SEE DESCRIPTION`.
    Built at **mix** time (it depends on the music selection; the video gets longer by its
-   length). Skipped with `--no-music`.
+   length). Skipped with `--no-music`. Songs card: 3.5 s + 1.2 s per song (max 12 s).
 2. **Thank-you card** - black, `THANKS FOR WATCHING` centred with the same thin line as
-   the intro, 4.0 s (fade in 0.8 s / out 1.2 s).
+   the intro, 6.0 s (fade in 1.2 s / out 2.0 s).
 
 Music keeps playing through both cards and fades out over the thank-you card.
+
+## Thumbnail *(code: `pick_frame`, `make_thumbnail`, `[thumbnail]`)*
+One 1280x720 JPG per part (`<video>.thumbnail.jpg`, ~220 KB, YouTube limit 2 MB), generated
+by `mix`/`all` or alone with `huntcomp DIR thumb`.
+* Background = best frame from the part's own clips: up to 40 scenes evenly spread, frames
+  at 30/50/70 % of each, scored for sharpness + contrast with a penalty for dark/blown-out.
+* Left/bottom dark gradient for legibility. Text, left-aligned at the bottom:
+  small `HUNT: SHOWDOWN`, huge weapon name (auto-shrinks to fit), thin line, then
+  `2023 · UPDATE 1.14` (years and version range of the part). Multi-part: white `PART 02` badge.
+* Only automatic: no kill detection, so the frame is "sharp and well exposed", not
+  necessarily "a kill". Delete/replace the jpg by hand if you prefer another frame.
 
 ## Credits in the description
 `<video>.description.txt` lists chapters, game versions and a `Music:` block with the credit

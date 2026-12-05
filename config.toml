@@ -24,27 +24,27 @@ min_correlation = 0.70      # normalized audio cross-correlation to accept an ov
 merge_gap_s     = 0.0       # >0: also merge clips separated by <= this gap into one scene
 
 [transition]
-fade_s   = 1.0              # scene fade out / fade in (game audio fades too)
-card_s   = 2.0              # black card before the first scene of each game: date + version
-card_text_fade_s = 0.5
+fade_s   = 1.5              # scene fade out / fade in (game audio fades too)
+card_s   = 3.0              # black card before the first scene of each game: date + version
+card_text_fade_s = 0.8
 same_game_gap_min = 10      # scenes closer than this are one match: plain fade, no card
-gap_black_s = 0.4           # black hold between faded scenes of the same match
+gap_black_s = 0.6           # black hold between faded scenes of the same match
 
 [intro]
-duration_s = 3.0
-fade_in_s  = 0.8
-fade_out_s = 0.6
+duration_s = 4.5
+fade_in_s  = 1.2
+fade_out_s = 1.0
 accent     = "#E8E8E8"      # thin line colour
 
 [outro]
 text       = "THANKS FOR WATCHING"
-duration_s = 4.0
-fade_in_s  = 0.8
-fade_out_s = 1.2
-songs_base_s       = 2.5   # "MUSIC" card shown before the thank-you card
-songs_per_track_s  = 0.9
-songs_max_s        = 10.0
-songs_fade_s       = 0.8
+duration_s = 6.0
+fade_in_s  = 1.2
+fade_out_s = 2.0
+songs_base_s       = 3.5   # "MUSIC" card shown before the thank-you card
+songs_per_track_s  = 1.2
+songs_max_s        = 12.0
+songs_fade_s       = 1.0
 songs_max_listed   = 20    # beyond this the card lists the first ones plus "+ N MORE"
 
 [text]
@@ -72,3 +72,12 @@ aac_bitrate        = "320k"
 [output]
 max_hours = 10
 max_gb    = 200
+
+[thumbnail]                 # one JPG per part, next to the mp4 (YouTube: 1280x720, < 2 MB)
+width  = 1280
+height = 720
+candidates_per_scene = 3    # frames sampled per scene (30/50/70 %)
+max_scenes_sampled   = 40   # evenly spread over the video
+name_size   = 250
+name_max_w  = 0.62          # weapon name max width as fraction of frame width
+quality     = 90

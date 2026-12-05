@@ -36,7 +36,8 @@ behaviour through `config.toml` and update `docs/decisions.md` when the user cha
 3. `huntcomp DIR segments` (long-running -> run in background, e.g. `nohup ... &`, poll
    the log; NVENC-bound ~1.7x realtime, ~15 s per 25 s scene on the RTX 3080).
 4. `huntcomp DIR mix` (needs music in `music/`; use `--no-music` only for previews).
-5. Verify (see below), then tell the user the output path. Update nothing in `manifest.json`
+5. `mix` also writes `<video>.thumbnail.jpg` (re-run only that with `huntcomp DIR thumb`).
+   Verify (see below), then tell the user the output path. Update nothing in `manifest.json`
    except what the pipeline writes; the user flips `uploaded` themselves.
 6. After a directory is verified and the user has uploaded it, `work/<dir>` may be deleted
    (ask first - it is a deletion).
