@@ -73,6 +73,11 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
 ## Rules / gotchas
 
 * **Never** modify, move or delete anything under `~/videos/hunt_clips`.
+* Exception: the `p100 day` directory holds the clips from the day Prestige 100 was reached (2021-08-15) for a
+  dedicated video later. When a weapon video is built, copy (`cp -n`, never move) every clip of that day from the
+  weapon directory into `p100 day` before the directory can be cleaned up, and tell the user. Copies keep the file
+  name; a clip already there is skipped. Cleanup of a weapon directory must not start until this is done. Checked:
+  cyclone, martini and centenial have no clips from that day.
 * Do not invent music. Only tracks in `music/` (royalty-free; see `docs/music-sources.md`).
   `~/music` is copyrighted label music - do not use it.
 * Hunt versions come from the wiki-scraped table only. Clips newer than the last table
