@@ -101,3 +101,41 @@ Credit values may be a plain string or `{"line": ..., "footer": [...]}`.
 | Screen Saver | 120 | Calming, Grooving, Relaxed |
 | Pleasant Porridge | 119 | Calming, Grooving, Relaxed |
 | Consequence | 101 | Dark, Driving, Mysterious |
+
+## NCS: manual download only (do NOT automate)
+
+Checked 2026-12-05 (`ncs.io/usage-policy`, `/usage-policy/terms`, `/llms.txt`, `/robots.txt`):
+
+* Free for independent creators, monetising allowed, compilations count as allowed content.
+* **Bulk or automated downloading, scraping and bots are prohibited**, and `robots.txt`
+  disallows `/api/download/`. Ripping their YouTube uploads with yt-dlp is also not OK
+  (bypasses their download page, YouTube ToS). Therefore: **the user downloads tracks by
+  hand** on <https://ncs.io/free-music> and the agent only imports them.
+* Credit (copy from the track page or shipped with the download), pasted in the description:
+
+  ```
+  Song: Artist - Title [NCS Release]
+  Music provided by NoCopyrightSounds
+  Free Download/Stream: https://ncs.io/<Track>
+  ```
+* "No changing the music beyond cutting it to fit": we apply fades, loudness
+  normalisation and ducking under game audio. That is ordinary mixing, but it is the one
+  clause worth re-reading if NCS ever objects.
+
+Import hand-downloaded files (or zips) with:
+
+```sh
+.venv/bin/python import_music.py --src ~/Downloads --source ncs   # --dry-run first
+```
+
+It copies audio into `music/ncs/`, takes the credit text that ships with the download
+verbatim into `music/credits.json`, and prints `NO CREDIT` for anything without one
+(then paste the credit text from the track page by hand). Originals stay in the
+download folder.
+
+## Other sources considered
+* Jamendo: real API with licence filters; needs the user's free client ID.
+* ccMixter: keyless API, per-track CC licences; keep only CC BY / CC0.
+* YouTube Audio Library: no API, needs a logged-in Studio. Zen (Firefox-based) cannot be
+  driven by the Chrome DevTools tool and has no remote-debugging port; the user chose not
+  to automate it.

@@ -80,6 +80,7 @@ Quick test of a big directory: `huntcomp DIR all --limit 5 --out /tmp/hc_test`.
 
 ## Open items
 * Music: 22 Incompetech tracks downloaded (metadata-picked, not auditioned). More sources
-  (Jamendo needs a free API key from the user; NCS via yt-dlp) are optional, see `docs/music-sources.md`.
+  (Jamendo needs a free API key from the user) are optional; NCS is manual-download only
+  (user downloads, run `import_music.py`; never automate ncs.io or rip YouTube), see `docs/music-sources.md`.
 * First fully-judged reference render: `cyclone`. After the user approves it, the same
   settings apply to every directory.
