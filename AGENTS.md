@@ -48,6 +48,8 @@ behaviour through `config.toml` and update `docs/decisions.md` when the user cha
 Default output is 4K (3840x2160). Other looks: `--profile hd` (new look, 1440p) / `--profile classic` (old look, 1440p); see
 `docs/quality-research.md` (suffix `[name]`, not in manifest). 4K files are ~1.8x the source size: check disk BEFORE building a big
 directory (winfield will not fit without measures, see docs/decisions.md).
+Uploads take 15+ min per 4 GB: start `upload.py upload ... --go` with `nohup` and a log, poll the log, and never
+re-run it before checking the channel for a half-finished upload (the manifest only records the id at the end).
 Re-upload of a changed video: `upload.py upload --reupload --only DIR --publish-at ...` (old video is never deleted automatically).
 A/B variants (e.g. grade strength): `huntcomp DIR all --saturation 1.4 --suffix " [sat 1.40]"` writes
 separate files next to the normal output and does not touch `manifest.json`.
