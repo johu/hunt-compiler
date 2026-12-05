@@ -564,9 +564,18 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips):
         vs = sorted({sc.version for sc in psc if sc.version})
         if vs:
             desc += ["", "Game versions in this video: " + ", ".join(vs)]
-        cr = sorted({credits[u.name] for u in used if u.name in credits})
-        if cr:
-            desc += ["", "Music:"] + cr
+        lines_, foots = set(), []
+        for u in used:
+            c = credits.get(u.name)
+            if not c:
+                continue
+            if isinstance(c, str):
+                lines_.add(c)
+            else:
+                lines_.add(c["line"])
+                foots += [f for f in c.get("footer", []) if f not in foots]
+        if lines_:
+            desc += ["", "Music:"] + sorted(lines_) + foots
         mp4.with_suffix(".description.txt").write_text("\n".join(desc) + "\n")
         manifest[f"{name}/{mp4.name}"] = {
             "scenes": len(psc), "duration_s": round(D),

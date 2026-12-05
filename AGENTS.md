@@ -79,6 +79,7 @@ Quick test of a big directory: `huntcomp DIR all --limit 5 --out /tmp/hc_test`.
 * anything that talks to YouTube.
 
 ## Open items
-* Music not supplied yet (user downloads from sources listed in `docs/music-sources.md`).
+* Music: 22 Incompetech tracks downloaded (metadata-picked, not auditioned). More sources
+  (Jamendo needs a free API key from the user; NCS via yt-dlp) are optional, see `docs/music-sources.md`.
 * First fully-judged reference render: `cyclone`. After the user approves it, the same
   settings apply to every directory.

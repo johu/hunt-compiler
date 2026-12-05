@@ -1,1 +1,267 @@
-{}
+{
+ "_note": "filename -> credit string, or {line, footer:[...]}; footers are deduplicated and printed once after the lines.",
+ "Andreas Theme.mp3": {
+  "line": "\"Andreas Theme\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1700080)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "90",
+  "feel": "Grooving, Mysterious, Calming"
+ },
+ "Killing Time.mp3": {
+  "line": "\"Killing Time\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100570)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "100",
+  "feel": "Bright, Grooving"
+ },
+ "Jerry Five.mp3": {
+  "line": "\"Jerry Five\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1700066)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "90",
+  "feel": "Driving, Grooving, Relaxed"
+ },
+ "Voltaic.mp3": {
+  "line": "\"Voltaic\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1600056)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "120",
+  "feel": "Action, Driving, Grooving"
+ },
+ "Ethernight Club.mp3": {
+  "line": "\"Ethernight Club\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN2100002)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "117",
+  "feel": "Grooving, Driving, Mysterious"
+ },
+ "Newer Wave.mp3": {
+  "line": "\"Newer Wave\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN2000024)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "110",
+  "feel": "Grooving, Bright, Uplifting"
+ },
+ "Limit 70.mp3": {
+  "line": "\"Limit 70\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1900042)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "103",
+  "feel": "Calming, Grooving, Relaxed"
+ },
+ "Miami Nights - Extended Theme.mp3": {
+  "line": "\"Miami Nights - Extended Theme\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1700078)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "105",
+  "feel": "Grooving, Action, Driving"
+ },
+ "Eternity.mp3": {
+  "line": "\"Eternity\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1600031)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "100",
+  "feel": "Relaxed, Grooving"
+ },
+ "Super Power Cool Dude.mp3": {
+  "line": "\"Super Power Cool Dude\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1600036)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "110",
+  "feel": "Action, Driving, Uplifting"
+ },
+ "Deep Haze.mp3": {
+  "line": "\"Deep Haze\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100886)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "120",
+  "feel": "Action, Driving, Grooving"
+ },
+ "Hiding Your Reality.mp3": {
+  "line": "\"Hiding Your Reality\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1700081)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "107",
+  "feel": "Action, Driving, Epic"
+ },
+ "Impact Allegretto.mp3": {
+  "line": "\"Impact Allegretto\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100622)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "120",
+  "feel": "Action, Bright, Driving"
+ },
+ "Inspired.mp3": {
+  "line": "\"Inspired\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1600022)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "120",
+  "feel": "Bright, Relaxed, Calming, Uplifting"
+ },
+ "Rising Tide.mp3": {
+  "line": "\"Rising Tide\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1900010)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "106",
+  "feel": "Mysterious, Grooving, Driving"
+ },
+ "Morgana Rides.mp3": {
+  "line": "\"Morgana Rides\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1800010)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "116",
+  "feel": "Grooving, Driving, Mysterious"
+ },
+ "Twisting.mp3": {
+  "line": "\"Twisting\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1800009)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "108",
+  "feel": "Grooving, Driving, Mysterious"
+ },
+ "Leopard Print Elevator.mp3": {
+  "line": "\"Leopard Print Elevator\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1500077)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "100",
+  "feel": "Grooving, Relaxed"
+ },
+ "Chill.mp3": {
+  "line": "\"Chill\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100375)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "120",
+  "feel": "Calming, Dark, Grooving, Relaxed"
+ },
+ "Screen Saver.mp3": {
+  "line": "\"Screen Saver\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1900046)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "120",
+  "feel": "Calming, Grooving, Relaxed"
+ },
+ "Pleasant Porridge.mp3": {
+  "line": "\"Pleasant Porridge\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN2100004)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "119",
+  "feel": "Calming, Grooving, Relaxed"
+ },
+ "Consequence.mp3": {
+  "line": "\"Consequence\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100283)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "101",
+  "feel": "Dark, Driving, Mysterious"
+ }
+}
