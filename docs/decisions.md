@@ -101,7 +101,12 @@ Hunt looks washed out and night/fog scenes are hard to see (feedback round 5). G
 per scene in the scene encode, and to the thumbnail frame, as one range-aware `lutyuv` filter on
 the YUV frames (no colour-space conversion). Not `eq`: its gamma treats studio-range black
 (Y=16) as 16/255 and lifts blacks into a milky haze (first attempt, rejected).
-* **Saturation x1.30** on every scene (was 1.20; user asked for a bit more, mean saturation of daytime scenes +6 %) (flat boost; the footage is desaturated overall).
+* **Saturation x1.50** on every scene (A/B-tested 1.30 / 1.40 / 1.50 on cyclone; user chose 1.50; autumn
+  foliage gets rich, skin/wood start to drift orange beyond this).
+* **Sharpening: CAS 0.7** (`ffmpeg cas`, contrast-adaptive: sharpens edges, leaves flat areas alone) after the grade.
+  Reduced up to 50 % on scenes that got the shadow lift (it amplifies noise). Measured +48 % edge energy on a
+  daytime frame; checked at 1:1 for halos (none). YouTube re-compresses, so a little pre-sharpening helps.
+  Chosen over `unsharp` for fewer halos/less noise boost. (flat boost; the footage is desaturated overall).
 * **Dark scenes lifted** (night, interiors): luma is measured on 4 frames per clip segment;
   if mean luma < 0.30 a gamma lift pulls it towards 0.30, capped at gamma 1.9. Bright scenes
   get none. Highlights are untouched. A black-point offset (0.07 x (gamma-1)) keeps the deepest

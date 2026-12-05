@@ -258,7 +258,16 @@ def grade_vf(g):
     return f"lutyuv=y='{y}':u='{c}':v='{c}'"
 
 
-GRADE_REV = 3   # bump when the grade changes (drops cached segments)
+GRADE_REV = 4   # bump when the grade changes (drops cached segments)
+
+
+def sharpen_vf(cfg, g):
+    """Contrast-adaptive sharpening, weaker on lifted scenes (noise)."""
+    base = cfg["grade"].get("sharpen", 0)
+    if not base:
+        return None
+    lift = min(1.0, (g[0] - 1.0)) if g else 0.0
+    return f"cas=strength={round(base * (1 - 0.5 * lift), 2)}"
 
 
 def scene_key(cfg, sc):
@@ -386,7 +395,9 @@ def render_scene(cfg, sc, out):
                      + ("" if (clip.w, clip.h) == (W, H) else
                         f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
                         f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,")
-                     + "setsar=1," + (grade_vf(sc.grade) + "," if sc.grade else "") + f"format=yuv420p[v{i}]")
+                     + "setsar=1," + (grade_vf(sc.grade) + "," if sc.grade else "")
+                     + (sharpen_vf(cfg, sc.grade) + "," if sharpen_vf(cfg, sc.grade) else "")
+                     + f"format=yuv420p[v{i}]")
         if clip.has_audio:
             parts.append(f"[{i}:a]atrim=start={t0:.4f}:end={t1:.4f},asetpts=PTS-STARTPTS,"
                          f"aresample=48000,aformat=channel_layouts=stereo[a{i}]")

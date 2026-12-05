@@ -19,7 +19,8 @@ bufsize = "100M"
 
 [grade]                     # saturation plus adaptive brightness and contrast per scene
 enabled      = true
-saturation   = 1.30         # all scenes
+saturation   = 1.50         # all scenes
+sharpen      = 0.7          # CAS strength 0..1, up to 50 % weaker on lifted scenes
 target_luma  = 0.30         # scenes with mean luma below this are lifted (gamma) towards it ...
 gamma_max    = 1.9          # ... but never more than this (night)
 flat_std     = 0.11         # scenes with luma std below this (fog, haze) get extra contrast ...

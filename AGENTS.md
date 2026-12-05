@@ -84,6 +84,9 @@ Quick test of a big directory: `huntcomp DIR all --limit 5 --out /tmp/hc_test`.
 * deleting anything (including `work/`),
 * anything that talks to YouTube.
 
+## Publishing
+See `docs/publishing.md` (options researched; nothing automated; ask before anything that talks to YouTube).
+
 ## Open items
 * Music: 22 Incompetech tracks downloaded (metadata-picked, not auditioned). More sources
   (Jamendo needs a free API key from the user) are optional; NCS is manual-download only
