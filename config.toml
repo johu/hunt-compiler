@@ -115,3 +115,25 @@ order            = "alphabetical"        # release order: alphabetical | manifes
 [cleanup]                   # see cleanup.py / docs/cleanup.md
 hold_days    = 30
 pending_root = "~/videos/_pending_delete"   # same filesystem as the clips, so moves are instant
+
+# alternative looks: huntcomp DIR all --profile alt
+# more contrast, clarity, gentler CAS, dark-scene denoise and dither
+[profiles.alt.grade]
+contrast_base  = 1.10
+clarity        = 0.30
+sharpen        = 0.5
+denoise_lifted = true
+dither_lifted  = true
+
+# same look at 4K: YouTube streams 4K uploads at a higher bitrate
+[profiles.alt4k.grade]
+contrast_base  = 1.10
+clarity        = 0.30
+sharpen        = 0.5
+denoise_lifted = true
+dither_lifted  = true
+[profiles.alt4k.video]
+width   = 3840
+height  = 2160
+maxrate = "90M"
+bufsize = "180M"

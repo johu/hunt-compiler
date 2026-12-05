@@ -120,6 +120,12 @@ Scene #014 excluded; scenes #004 and #005 trimmed by 8 s at the start (quiet lea
 Teammates for martini (roster entries restricted with `dirs: ["martini"]`): <names> (no periods given, so the whole video); the cyclone trio is pinned to `dirs: ["cyclone"]`.
 `dirs` is a new optional roster field.
 
+## Quality alternatives (round 9; `docs/quality-research.md`)
+Researched common editing/upload practice; built `--profile alt` (more contrast on mids/highlights, clarity, gentler CAS,
+denoise+deband+dither on lifted dark scenes) and `--profile alt4k` (same + 3840x2160 upscale). **Undecided**: the default is
+unchanged until the user compares the variants (ideally as private uploads on YouTube). Teammate **<name>** added to martini.
+Cards scale with the output width (text sizes in config are for 2560x1440).
+
 ## Description size (YouTube limit 5000 bytes)
 Chapters + credits can exceed it on big directories. Therefore: (1) at most `music_max_unique` = 12
 different songs per video (a seeded subset that is cycled), which bounds the credit block; (2) chapters

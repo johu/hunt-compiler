@@ -45,6 +45,7 @@ behaviour through `config.toml` and update `docs/decisions.md` when the user cha
    user's explicit go-ahead for that directory.** User decided: delete everything after the hold.
    `huntcomp DIR clean-work` removes stale tuning intermediates (dry run by default).
 
+Alternative looks: `huntcomp DIR all --profile alt|alt4k` (see `docs/quality-research.md`; suffix `[alt]`, not in manifest).
 A/B variants (e.g. grade strength): `huntcomp DIR all --saturation 1.4 --suffix " [sat 1.40]"` writes
 separate files next to the normal output and does not touch `manifest.json`.
 

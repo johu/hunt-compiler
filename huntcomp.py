@@ -9,7 +9,7 @@
 
 Sources are never modified; settings live in config.toml.
 """
-import argparse, bisect, copy, math, datetime as dt, hashlib, json, os, random, re, subprocess, sys, tomllib
+import argparse, bisect, copy, math, time, datetime as dt, hashlib, json, os, random, re, subprocess, sys, tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -32,11 +32,16 @@ def load_cfg():
         return tomllib.load(f)
 
 
-def run(cmd, **kw):
-    r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, **kw)
-    if r.returncode:
-        sys.exit(f"command failed: {' '.join(map(str, cmd))[:400]}\n{r.stderr[-1500:]}")
-    return r
+def run(cmd, retries=0, **kw):
+    """Run a command, exit with its stderr on failure; retries covers transient crashes."""
+    for attempt in range(retries + 1):
+        r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, **kw)
+        if not r.returncode:
+            return r
+        if attempt < retries:
+            print(f"  command failed (exit {r.returncode}), retrying once: {str(cmd[0])}", flush=True)
+            time.sleep(3)
+    sys.exit(f"command failed (exit {r.returncode}): {' '.join(map(str, cmd))[:400]}\n{r.stderr[-1500:]}")
 
 
 # --- probing ---
@@ -314,24 +319,67 @@ def grade_params(cfg, mean, std, p95=0.0):
     contrast = 1.0
     if std < G["flat_std"] and mean >= G["flat_min_luma"]:   # fog = flat but bright; dark != flat
         contrast = min(G["contrast_max"], (G["flat_std"] / max(std, 0.02)) ** 0.6)
+    # global contrast fades out for dark scenes (it deepens shadows)
+    cb = G.get("contrast_base", 1.0)
+    cb = 1 + (cb - 1) * min(1.0, max(0.0, (mean - 0.12) / 0.13))
+    contrast = min(G["contrast_max"] * 1.2, contrast * cb)
     pivot = round(min(0.5, max(mean, 0.05) ** (1 / gamma)), 3)   # brightness after the lift: contrast pivots here
     return round(gamma, 2), round(contrast, 2), G["saturation"], pivot
 
 
 def grade_vf(g):
     """Range-aware YUV grade via lutyuv (eq would lift black to gray).
-    y' = 16 + 219 * (((x^(1/g) - b)/(1-b) - p) * c + p), p = scene brightness, b = 0.07*(g-1), x = (y-16)/219;
-    uv scaled by sat."""
+    Pass 1: y' = 16 + 219 * (x^(1/g) - b)/(1-b), b = 0.07*(g-1); uv scaled by sat.
+    Pass 2 (contrast != 1): x' = x + (c-1)*(x-p)*w(x), p = scene brightness,
+    w = smoothstep(0.08, 0.30, x), so deep shadows are never crushed."""
     if not g:
         return None
     gamma, contrast, sat, pivot = g
     b = round(0.07 * (gamma - 1), 4)          # black point rises with the lift so deep shadows stay deep
-    y = (f"clip(16+219*(((pow(max((val-16)/219\\,0)\\,{1 / gamma:.4f})-{b})/{1 - b}-{pivot})*{contrast}+{pivot})\\,16\\,235)")
+    y1 = f"clip(16+219*((pow(max((val-16)/219\\,0)\\,{1 / gamma:.4f})-{b})/{1 - b})\\,16\\,235)"
     c = f"clip(128+(val-128)*{sat}\\,16\\,240)"
-    return f"lutyuv=y='{y}':u='{c}':v='{c}'"
+    out = f"lutyuv=y='{y1}':u='{c}':v='{c}'"
+    if abs(contrast - 1.0) > 1e-3:
+        x = "((val-16)/219)"
+        t = f"clip(({x}-0.08)/0.22\\,0\\,1)"
+        w = f"({t}*{t}*(3-2*{t}))"
+        y2 = f"clip(16+219*({x}+({contrast}-1)*({x}-{pivot})*{w})\\,16\\,235)"
+        out += f",lutyuv=y='{y2}'"
+    return out
 
 
-GRADE_REV = 6   # bump when the grade changes (drops cached segments)
+GRADE_REV = 9   # bump when the grade changes (drops cached segments)
+
+
+def _odd(n):
+    n = max(3, int(round(n)))
+    return n if n % 2 else n + 1
+
+
+def lifted(g):
+    return bool(g) and g[0] >= 1.12          # the shadow lift was applied noticeably
+
+
+def denoise_vf(cfg, g):
+    """Denoise before the lift, which amplifies noise."""
+    return "hqdn3d=3:2:5:4" if cfg["grade"].get("denoise_lifted") and lifted(g) else None
+
+
+def clarity_vf(cfg, g):
+    """Local contrast: large-radius unsharp on luma, weaker on lifted scenes."""
+    amt = cfg["grade"].get("clarity", 0)
+    if not amt:
+        return None
+    m = min(13, _odd(13 * cfg["video"]["height"] / 1440))     # unsharp's matrix may not exceed 13x13
+    lift = min(1.0, (g[0] - 1.0)) if g else 0.0
+    return f"unsharp={m}:{m}:{round(amt * (1 - 0.5 * lift), 2)}:{m}:{m}:0"
+
+
+def dither_vf(cfg, g):
+    """Deband and add light noise on lifted scenes so re-encoding does not band them."""
+    if cfg["grade"].get("dither_lifted") and lifted(g):
+        return "deband=1thr=0.02:2thr=0.02:3thr=0.02:range=16:blur=0,noise=alls=3:allf=t+u"
+    return None
 
 
 def sharpen_vf(cfg, g):
@@ -363,13 +411,14 @@ def draw_tracked(d, text, font, cx, baseline, tracking, fill):
 def make_card(cfg, path, lines, accent_line=None):
     """lines: [(text, size_key, tracking_key, color)], centered as a block."""
     W, H = cfg["video"]["width"], cfg["video"]["height"]
+    k = W / 2560                                   # text sizes in config are for 2560x1440
     tcfg = cfg["text"]
     img = Image.new("RGB", (W, H), (0, 0, 0))
     d = ImageDraw.Draw(img)
     fpath = ROOT / tcfg["font"]
     items, total = [], 0
     for text, skey, tkey, color in lines:
-        size = tcfg[skey]
+        size = int(round(tcfg[skey] * k))
         font = ImageFont.truetype(str(fpath), size)
         asc, desc = font.getmetrics()
         items.append((text, font, size * tcfg[tkey], color, size))
@@ -377,7 +426,7 @@ def make_card(cfg, path, lines, accent_line=None):
     gap = int(items[0][4] * 0.35) if items else 0
     line_h = 0
     if accent_line:
-        line_h = 4
+        line_h = max(2, int(4 * k))
         total += gap + line_h
     total += gap * (len(items) - 1)
     y = (H - total) / 2
@@ -447,7 +496,7 @@ def render_card(cfg, png, out, dur, fade_in, fade_out):
     if out.exists():
         return
     tmp = out.with_suffix(".part.mkv")
-    run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", v["fps"], "-t", dur, "-i", png,
+    run(retries=1, cmd=["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", v["fps"], "-t", dur, "-i", png,
          "-f", "lavfi", "-t", dur, "-i", "anullsrc=r=48000:cl=stereo",
          "-vf", ",".join(([f"fade=t=in:st=0:d={fade_in}"] if fade_in else [])
                          + ([f"fade=t=out:st={dur - fade_out}:d={fade_out}"] if fade_out else [])
@@ -468,8 +517,10 @@ def render_scene(cfg, sc, out, label=None):
                      + ("" if (clip.w, clip.h) == (W, H) else
                         f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
                         f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,")
-                     + "setsar=1," + (grade_vf(sc.grade) + "," if sc.grade else "")
-                     + (sharpen_vf(cfg, sc.grade) + "," if sharpen_vf(cfg, sc.grade) else "")
+                     + "setsar=1,"
+                     + "".join(f + "," for f in (denoise_vf(cfg, sc.grade), grade_vf(sc.grade) if sc.grade else None,
+                                                 clarity_vf(cfg, sc.grade), sharpen_vf(cfg, sc.grade),
+                                                 dither_vf(cfg, sc.grade)) if f)
                      + f"format=yuv420p[v{i}]")
         if clip.has_audio:
             parts.append(f"[{i}:a]atrim=start={t0:.4f}:end={t1:.4f},asetpts=PTS-STARTPTS,"
@@ -489,8 +540,8 @@ def render_scene(cfg, sc, out, label=None):
     parts.append(f"[{vin}]fade=t=in:st=0:d={f},fade=t=out:st={T - f:.4f}:d={f}[vo]")
     parts.append(f"[ac]afade=t=in:st=0:d={f},afade=t=out:st={T - f:.4f}:d={f}[ao]")
     tmp = out.with_suffix(".part.mkv")
-    run(["ffmpeg", "-y", "-v", "error", *args, "-filter_complex", ";".join(parts),
-         "-map", "[vo]", "-map", "[ao]", "-r", fps, *venc(cfg), tmp])
+    run(retries=1, cmd=["ffmpeg", "-y", "-v", "error", *args, "-filter_complex", ";".join(parts),
+                        "-map", "[vo]", "-map", "[ao]", "-r", fps, *venc(cfg), tmp])
     tmp.rename(out)
 
 
@@ -626,8 +677,6 @@ def debug_cfg(cfg):
     d["video"].update(width=1280, height=720, fps=30, nvenc_preset="p1", cq=30, maxrate="6M", bufsize="12M")
     d["grade"]["sharpen"] = 0
     d["transition"]["fade_s"] = 0.4
-    for k in ("intro_size", "outro_size", "date_size", "version_size"):
-        d["text"][k] = int(d["text"][k] * 0.5)
     return d
 
 
@@ -746,7 +795,8 @@ def curate(cmd, args, note, all_scenes, name, trim_start=None, trim_end=None):
 
 def clean_work(cfg, name, parts, scenes, work, go):
     """Delete cached segments the current settings no longer reference, plus mix files."""
-    seg_dir = work / "seg"
+    vw, vh = cfg["video"]["width"], cfg["video"]["height"]
+    seg_dir = work / ("seg" if (vw, vh) == (2560, 1440) else f"seg_{vw}x{vh}")
     keep = set()
     for sc in scenes:
         keep.add(f"scene_{scene_key(cfg, sc)}.mkv")
@@ -815,6 +865,8 @@ def main():
     ap.add_argument("--out", help="override [paths].output_root")
     ap.add_argument("--only", action="append",
                     help="restrict music to files whose name contains this text (repeatable)")
+    ap.add_argument("--profile", help="named settings overlay from [profiles.<name>] in config.toml (e.g. alt, alt4k); "
+                    "output gets the suffix ' [<name>]' and is not tracked in manifest.json")
     ap.add_argument("--saturation", type=float, help="override [grade].saturation (for A/B comparisons)")
     ap.add_argument("--suffix", default="", help="append to output file names, e.g. ' [sat 1.40]'; "
                     "suffixed runs are not written to manifest.json")
@@ -827,6 +879,13 @@ def main():
         cfg["paths"]["music_dir"] = a.music_dir
     if a.out:
         cfg["paths"]["output_root"] = a.out
+    if a.profile:
+        prof = cfg.get("profiles", {}).get(a.profile)
+        if prof is None:
+            sys.exit(f"unknown profile '{a.profile}'; defined: {', '.join(cfg.get('profiles', {})) or 'none'}")
+        for sec, vals in prof.items():
+            cfg[sec].update(vals)
+        a.suffix = a.suffix or f" [{a.profile}]"
     if a.saturation:
         cfg["grade"]["saturation"] = a.saturation
     cfg["_suffix"] = a.suffix
@@ -888,7 +947,8 @@ def main():
         clean_work(cfg, name, parts, scenes, work, a.go)
         return
 
-    seg_dir = work / "seg"
+    vw, vh = cfg["video"]["width"], cfg["video"]["height"]
+    seg_dir = work / ("seg" if (vw, vh) == (2560, 1440) else f"seg_{vw}x{vh}")   # caches never mix resolutions
     seg_dir.mkdir(exist_ok=True)
     F, CARD, tf = cfg["transition"]["fade_s"], cfg["transition"]["card_s"], cfg["transition"]["card_text_fade_s"]
     I = cfg["intro"]
@@ -968,6 +1028,7 @@ def make_songs_card(cfg, path, entries, header="MUSIC"):
     """Header + one line per entry; two columns when there are many."""
     W, H = cfg["video"]["width"], cfg["video"]["height"]
     O, tcfg = cfg["outro"], cfg["text"]
+    k = W / 2560
     cap = O["songs_max_listed"]
     shown = entries[:cap]
     extra = len(entries) - len(shown)
@@ -977,15 +1038,15 @@ def make_songs_card(cfg, path, entries, header="MUSIC"):
     per = -(-len(shown) // cols)
     colw = W * (0.44 if cols == 2 else 0.8)
     fpath = str(ROOT / tcfg["font"])
-    size = 84 if len(shown) <= 3 else 64 if len(shown) <= 6 else 52 if len(shown) <= 12 else 42
+    size = int(round(k * (84 if len(shown) <= 3 else 64 if len(shown) <= 6 else 52 if len(shown) <= 12 else 42)))
     trk = 0.12
-    while size > 20:
+    while size > int(20 * k):
         font = ImageFont.truetype(fpath, size)
         if max(tracked_width(e.upper(), font, size * trk) for e in shown) <= colw:
             break
         size -= 2
     font = ImageFont.truetype(fpath, size)
-    hsize = tcfg["version_size"]
+    hsize = int(round(tcfg["version_size"] * k))
     hfont = ImageFont.truetype(fpath, hsize)
     img = Image.new("RGB", (W, H), (0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -1194,6 +1255,13 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         # chapters need 0:00 first and >= 10 s each:
         # the first game's chapter starts at 0:00
         D = t
+        want = (cfg["video"]["width"], cfg["video"]["height"])
+        for f_ in seq:                       # never mix segments of different resolutions
+            r_ = run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                      "-of", "csv=p=0", f_]).stdout.strip().split(",")
+            if (int(r_[0]), int(r_[1])) != want:
+                sys.exit(f"{f_.name} is {r_[0]}x{r_[1]}, expected {want[0]}x{want[1]} - stale cache; "
+                         "run `segments` again (or `clean-work`)")
         base = part_base(name, pi, psc) + cfg["_suffix"]
         mp4 = out_root / f"{base}.mp4"
         lst = work / f"concat_{pi:02d}.txt"
