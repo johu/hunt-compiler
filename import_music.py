@@ -70,7 +70,7 @@ def main():
                     if f.suffix.lower() in AUDIO:
                         work.append((f, ctext))
             else:
-                sib = [p.with_suffix(".txt"), p.with_name(p.stem + " credit.txt")]
+                sib = [p.with_name(p.stem + "-credit.txt"), p.with_suffix(".txt"), p.with_name(p.stem + " credit.txt")]
                 ctext = next((credit_from(s.read_text(errors="replace")) for s in sib if s.exists()), None)
                 work.append((p, ctext))
 
@@ -81,8 +81,11 @@ def main():
                 dest.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(f, dest / name)
             if ctext:
-                entry = {"line": ctext, "license": "NCS creator licence", "source": a.source,
-                         "title": title, "artist": artist}
+                m = re.search(r"^Song:\s*(.+?)\s*$", ctext, re.M)
+                disp = (re.sub(r"\s*\[NCS Release\]", "", m.group(1)).replace(" - ", " \u00b7 ", 1)
+                        if m else f"{artist} \u00b7 {title}")
+                entry = {"line": ctext, "display": disp, "license": "NCS creator licence",
+                         "source": a.source, "title": title, "artist": artist}
                 imported += 1
             else:
                 entry = {"line": "", "license": "UNKNOWN", "source": a.source,

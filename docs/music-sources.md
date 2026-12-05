@@ -147,3 +147,10 @@ download folder.
   commercial label release, no free licence -> **not usable**; do not rip it from YouTube).
   Use similar free tracks instead: DnB / melodic build-ups from NCS (manual download),
   Pixabay (avoid "YouTube Content ID"-labelled tracks), Jamendo.
+
+## NCS tracks imported (2026-12-05)
+6 hand-downloaded NCS tracks (Elektronomia x2, Lost Sky x Chris Linton, ROY KNOX,
+T & Sugah x Primate, Cape x Crysstales) in `music/ncs/`, credits stored verbatim in
+`music/credits.json` (the files ship as `<track>-credit.txt`; the importer handles that
+naming). They are mixed into the same shuffle pool as Incompetech. `--only <text>`
+restricts the pool for tests, e.g. `huntcomp DIR mix --only Energy`.

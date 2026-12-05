@@ -51,8 +51,23 @@ Black, weapon name centred (directory name uppercased, overrides in
 Multi-part videos add a small `PART 02` line.
 
 ## Outro
-Black, `THANKS FOR WATCHING` centred with the same thin line as the intro, 4.0 s
-(fade in 0.8 s / out 1.2 s). Added to the end of every part. Config `[outro]`.
+Two cards at the end of every part (config `[outro]`):
+1. **Songs card** - small grey `MUSIC` header and one line `ARTIST · TITLE` per song that was
+   actually audible in this part (a track starting <3 s before the end does not count).
+   Length = 2.5 s + 0.9 s per song (max 10 s). Layout scales: 1-3 songs large, up to 8 one
+   column, more in two columns, max 20 listed then `+ N MORE TRACKS · SEE DESCRIPTION`.
+   Built at **mix** time (it depends on the music selection; the video gets longer by its
+   length). Skipped with `--no-music`.
+2. **Thank-you card** - black, `THANKS FOR WATCHING` centred with the same thin line as
+   the intro, 4.0 s (fade in 0.8 s / out 1.2 s).
+
+Music keeps playing through both cards and fades out over the thank-you card.
+
+## Credits in the description
+`<video>.description.txt` lists chapters, game versions and a `Music:` block with the credit
+of every audible song, **verbatim from `music/credits.json`** (NCS: the 3-line block shipped
+with the download incl. its tracking suffix; Incompetech: one line per track plus the
+CC BY footer once). The credit must be pasted into the YouTube description.
 
 ## YouTube chapters
 YouTube ignores chapters unless the first one is at 0:00 and every chapter lasts >= 10 s.

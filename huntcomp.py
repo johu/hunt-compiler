@@ -270,7 +270,7 @@ def card_spec(cfg, seg_dir, sc, show):
 def outro_spec(cfg, seg_dir):
     O = cfg["outro"]
     lines = [(O["text"], "outro_size", "intro_tracking", "#FFFFFF")]
-    png = seg_dir / f"outro_{h8(lines, cfg['text'], O)}.png"
+    png = seg_dir / f"outro_{h8(lines, cfg['text'], O['duration_s'], O['fade_in_s'], O['fade_out_s'])}.png"
     return png, png.with_suffix(".mkv"), lines
 
 
@@ -393,6 +393,8 @@ def main():
     ap.add_argument("--no-music", action="store_true", help="mix with original game gain, no music")
     ap.add_argument("--music-dir", help="override [paths].music_dir")
     ap.add_argument("--out", help="override [paths].output_root")
+    ap.add_argument("--only", action="append",
+                    help="restrict music to files whose name contains this text (repeatable)")
     ap.add_argument("--limit", type=int, help="only the first N scenes (quick test)")
     a = ap.parse_args()
 
@@ -468,14 +470,71 @@ def main():
             render_card(cfg, opng, omkv, O["duration_s"], O["fade_in_s"], O["fade_out_s"])
 
     if a.stage in ("mix", "all"):
-        mix_parts(cfg, name, parts, work, seg_dir, a.no_music, cache, cpath, clips)
+        mix_parts(cfg, name, parts, work, seg_dir, a.no_music, cache, cpath, clips, a.only)
 
 
-def music_tracks(cfg):
+def song_display(credit, track):
+    """'Artist \u00b7 Title' for the songs card."""
+    if isinstance(credit, dict) and credit.get("display"):
+        return credit["display"]
+    line = credit if isinstance(credit, str) else (credit or {}).get("line", "")
+    m = re.search(r"^Song:\s*(.+?)\s*$", line, re.M)
+    sname = re.sub(r"\s*\[NCS Release\]", "", m.group(1)) if m else track.stem
+    return sname.replace(" - ", " \u00b7 ", 1)
+
+
+def songs_card_s(cfg, n):
+    O = cfg["outro"]
+    return min(O["songs_max_s"], O["songs_base_s"] + O["songs_per_track_s"] * n)
+
+
+def make_songs_card(cfg, path, entries):
+    """'MUSIC' header + one line per song; two columns when there are many."""
+    W, H = cfg["video"]["width"], cfg["video"]["height"]
+    O, tcfg = cfg["outro"], cfg["text"]
+    cap = O["songs_max_listed"]
+    shown = entries[:cap]
+    extra = len(entries) - len(shown)
+    if extra > 0:
+        shown.append(f"+ {extra} MORE TRACKS  \u00b7  SEE DESCRIPTION")
+    cols = 2 if len(shown) > 8 else 1
+    per = -(-len(shown) // cols)
+    colw = W * (0.44 if cols == 2 else 0.8)
+    fpath = str(ROOT / tcfg["font"])
+    size = 84 if len(shown) <= 3 else 64 if len(shown) <= 6 else 52 if len(shown) <= 12 else 42
+    trk = 0.12
+    while size > 20:
+        font = ImageFont.truetype(fpath, size)
+        if max(tracked_width(e.upper(), font, size * trk) for e in shown) <= colw:
+            break
+        size -= 2
+    font = ImageFont.truetype(fpath, size)
+    hsize = tcfg["version_size"]
+    hfont = ImageFont.truetype(fpath, hsize)
+    img = Image.new("RGB", (W, H), (0, 0, 0))
+    d = ImageDraw.Draw(img)
+    rowh = size * 1.45
+    block = hsize + hsize * 0.9 + per * rowh
+    y0 = (H - block) / 2
+    draw_tracked(d, "MUSIC", hfont, W / 2, y0 + hsize * 0.82, hsize * tcfg["version_tracking"],
+                 tcfg["version_color"])
+    y1 = y0 + hsize + hsize * 0.9
+    centers = [W / 2] if cols == 1 else [W * 0.27, W * 0.73]
+    for i, e in enumerate(shown):
+        col, row = divmod(i, per)
+        draw_tracked(d, e.upper(), font, centers[col], y1 + row * rowh + size * 0.82, size * trk, "#FFFFFF")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path)
+
+
+def music_tracks(cfg, only=None):
     md = P(cfg["paths"]["music_dir"])
-    return sorted(p for p in md.rglob("*")
-                  if p.suffix.lower() in MUSIC_EXT
-                  and not any(part.startswith("_") for part in p.relative_to(md).parts)) if md.exists() else []
+    tr = sorted(p for p in md.rglob("*")
+                if p.suffix.lower() in MUSIC_EXT
+                and not any(part.startswith("_") for part in p.relative_to(md).parts)) if md.exists() else []
+    if only:
+        tr = [p for p in tr if any(o.lower() in p.name.lower() for o in only)]
+    return tr
 
 
 def game_ref_lufs(clips, cache, cpath):
@@ -497,7 +556,7 @@ def music_bed(cfg, tracks, seed, need_s, target_lufs, work):
     mdir.mkdir(exist_ok=True)
     order = list(tracks)
     random.Random(seed).shuffle(order)
-    files, total, i, used = [], 0.0, 0, []
+    files, total, i, starts = [], 0.0, 0, []
     while total < need_s + fade:
         t = order[i % len(order)]
         i += 1
@@ -509,19 +568,19 @@ def music_bed(cfg, tracks, seed, need_s, target_lufs, work):
                  f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=7,aresample=48000,"
                  f"afade=t=in:st=0:d={fade},afade=t=out:st={dur - fade:.3f}:d={fade}",
                  "-ac", "2", "-ar", "48000", out])
-        files.append(out); used.append(t); total += dur
+        files.append(out); starts.append((t, total)); total += dur
     lst = work / f"music_{h8(seed)}.txt"
     lst.write_text("".join(f"file '{f}'\n" for f in files))
-    return lst, used
+    return lst, starts
 
 
-def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips):
+def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, only=None):
     A, F, CARD, tf = cfg["audio"], cfg["transition"]["fade_s"], cfg["transition"]["card_s"], cfg["transition"]["card_text_fade_s"]
     out_root = P(cfg["paths"]["output_root"]) / name
     out_root.mkdir(parents=True, exist_ok=True)
     manifest_p = P(cfg["paths"]["output_root"]) / "manifest.json"
     manifest = json.loads(manifest_p.read_text()) if manifest_p.exists() else {}
-    tracks = [] if no_music else music_tracks(cfg)
+    tracks = [] if no_music else music_tracks(cfg, only)
     credits = {}
     cp = P(cfg["paths"]["music_dir"]) / "credits.json"
     if cp.exists():
@@ -553,11 +612,42 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips):
                                  else short_date(sc.start)))
             seq += [card, scene]
             t += vdur(card) + vdur(scene)
-        _, outro, _ = outro_spec(cfg, seg_dir)
-        if not outro.exists():
+        D_base = t
+        _, thanks, _ = outro_spec(cfg, seg_dir)
+        if not thanks.exists():
             sys.exit("missing outro segment - run the 'segments' stage first")
-        seq.append(outro)
-        t += vdur(outro)
+        thanks_d = vdur(thanks)
+        used, bed = [], None
+        if not no_music:
+            # pick the audible songs; the card length depends on their count,
+            # and the card extends the video, so iterate until stable
+            bed, starts = music_bed(cfg, tracks, f"{name}-{pi}", D_base + 90, ref + A["music_offset_db"], work)
+
+            def audible(Dv):
+                seen = []
+                for tr, st in starts:
+                    if st < Dv - 3.0 and tr not in seen:
+                        seen.append(tr)
+                return seen
+
+            used = audible(D_base)
+            for _ in range(6):
+                new = audible(D_base + songs_card_s(cfg, len(used)) + thanks_d)
+                if new == used:
+                    break
+                used = new
+            O = cfg["outro"]
+            entries = [song_display(credits.get(u.name), u) for u in used]
+            cd = songs_card_s(cfg, len(used))
+            spng = seg_dir / f"songs_{h8(entries, cfg['text'], O)}.png"
+            smkv = spng.with_suffix(f".{h8(cd, cfg['video'])}.mkv")
+            if not spng.exists():
+                make_songs_card(cfg, spng, entries)
+            render_card(cfg, spng, smkv, cd, O["songs_fade_s"], O["songs_fade_s"])
+            seq.append(smkv)
+            t += vdur(smkv)
+        seq.append(thanks)
+        t += thanks_d
         # chapters need 0:00 first and >= 10 s each:
         # the first game's chapter starts at 0:00
         chapters = [c for c in chapters if c[1] != "Intro"]
@@ -570,12 +660,10 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips):
         lst = work / f"concat_{pi:02d}.txt"
         lst.write_text("".join(f"file '{f}'\n" for f in seq))
 
-        used = []
         if no_music:
             fc = "[0:a]anull[aout]"
             inputs = ["-f", "concat", "-safe", "0", "-i", lst]
         else:
-            bed, used = music_bed(cfg, tracks, f"{name}-{pi}", D, ref + A["music_offset_db"], work)
             inputs = ["-f", "concat", "-safe", "0", "-i", lst, "-f", "concat", "-safe", "0", "-i", bed]
             fm = A["music_fade_s"]
             fc = (f"[0:a]volume={A['game_gain_db']}dB,asplit=2[g1][g2];"
@@ -609,18 +697,21 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips):
         vs = sorted({sc.version for sc in psc if sc.version})
         if vs:
             desc += ["", "Game versions in this video: " + ", ".join(vs)]
-        lines_, foots = set(), []
+        lines_, foots = [], []
         for u in used:
             c = credits.get(u.name)
             if not c:
                 continue
-            if isinstance(c, str):
-                lines_.add(c)
-            else:
-                lines_.add(c["line"])
+            line = c if isinstance(c, str) else c["line"]
+            if line and line not in lines_:
+                lines_.append(line)
+            if isinstance(c, dict):
                 foots += [f for f in c.get("footer", []) if f not in foots]
         if lines_:
-            desc += ["", "Music:"] + sorted(lines_) + foots
+            desc += ["", "Music:"]
+            for ln_ in lines_:
+                desc += [ln_] + ([""] if "\n" in ln_ else [])
+            desc += foots
         mp4.with_suffix(".description.txt").write_text("\n".join(desc) + "\n")
         manifest[f"{name}/{mp4.name}"] = {
             "scenes": len(psc), "duration_s": round(D),

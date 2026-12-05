@@ -41,6 +41,11 @@ text       = "THANKS FOR WATCHING"
 duration_s = 4.0
 fade_in_s  = 0.8
 fade_out_s = 1.2
+songs_base_s       = 2.5   # "MUSIC" card shown before the thank-you card
+songs_per_track_s  = 0.9
+songs_max_s        = 10.0
+songs_fade_s       = 0.8
+songs_max_listed   = 20    # beyond this the card lists the first ones plus "+ N MORE"
 
 [text]
 font = "fonts/BebasNeue-Regular.ttf"
