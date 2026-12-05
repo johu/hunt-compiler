@@ -2,7 +2,7 @@
 
 Turns the NVIDIA Highlights clips of *Hunt: Showdown* into polished YouTube compilations, one per weapon directory.
 
-It is a personal tool, shared in case it is useful. It is not affiliated with Crytek, NVIDIA or YouTube.
+It is a personal tool, shared in case it is useful. It is not affiliated with Crytek, NVIDIA or YouTube. Hunt: Showdown is a trademark of Crytek, other names belong to their owners.
 
 ## What it does
 
@@ -17,16 +17,21 @@ It is a personal tool, shared in case it is useful. It is not affiliated with Cr
 
 ## Requirements
 
-Linux, an NVIDIA GPU with NVENC, ffmpeg with the `cas`, `unsharp`, `deband` and `lutyuv` filters, and Python 3.11 or newer.
+* Linux. It was developed and tested on Gentoo only.
+* An NVIDIA GPU with NVENC. The default encoder is `h264_nvenc` at 4K, tested on an RTX 3080.
+* ffmpeg with NVENC and libfreetype (for `drawtext`), developed with ffmpeg 9.1. Besides the usual filters it uses `cas`, `unsharp`, `deband`, `hqdn3d`, `lutyuv`, `loudnorm` and `sidechaincompress`.
+* Python 3.11 or newer.
 
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
+The paths in `config.toml` are examples. Set `clips_root`, `output_root`, `work_root` and `music_dir` for your machine; the defaults of the last two assume a clone in `~/src/hunt-compiler`.
+
 ## Quick start
 
-Clips are expected to keep the NVIDIA names, for example `Hunt  Showdown 2023.03.11 - 18.54.20.12.DVR.mp4`, sorted into one directory per weapon. Adjust the paths in `config.toml`.
+Clips are expected to keep the NVIDIA names, for example `Hunt  Showdown 2023.03.11 - 18.54.20.12.DVR.mp4`, sorted into one directory per weapon.
 
 ```sh
 .venv/bin/python huntcomp.py ~/videos/hunt_clips/mosin plan      # scenes, overlaps, versions, grade
@@ -35,7 +40,15 @@ Clips are expected to keep the NVIDIA names, for example `Hunt  Showdown 2023.03
 .venv/bin/python huntcomp.py ~/videos/hunt_clips/mosin all       # encode and mix
 ```
 
-Music is not part of the repository. Put royalty-free tracks into `music/` (see `docs/music-sources.md`) and keep the credits in `music/credits.json`. `import_music.py` imports hand-downloaded tracks together with their credit text. Teammates are listed from `data/teammates.json`; copy `data/teammates.example.json` to start.
+The result lands in `<output_root>/<weapon>/`: the video, a `.description.txt` with chapters and credits to paste into YouTube, and a `.thumbnail.jpg`.
+
+Music is not part of the repository. Put royalty-free tracks into `music/` (see `docs/music-sources.md`) and keep the credits in `music/credits.json`. `import_music.py` imports hand-downloaded tracks together with their credit text. The credit lines are printed into the description, following each license is up to you. Teammates are listed from `data/teammates.json`; copy `data/teammates.example.json` to start.
+
+## Limits
+
+* The game version table in `data/hunt_versions.json` ends with Update 2.0 (August 2024). Clips from later updates get the last known version until the table is extended, see `docs/hunt-versions.md`.
+* 4K output is large: about 1.8 times the size of the source clips, roughly 34 GB per hour of video, and the working files need about as much again. Use `--profile hd` for 1440p, and check the free disk space before building a big directory.
+* There is no automated test suite. Changes were verified by rendering real clips.
 
 ## Publishing and cleanup
 
