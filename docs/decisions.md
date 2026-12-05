@@ -52,7 +52,15 @@ Black, weapon name centred (directory name uppercased, overrides in
 (Feedback round 3: game name moved here from the date cards; everything got more time.)
 
 ## Outro
-Two cards at the end of every part (config `[outro]`):
+Up to three cards at the end of every part (config `[outro]`), in this order:
+0. **Teammates card** (only if the roster has names for this video) - grey `PLAYED WITH`
+   header, one name per line, same layout/timing rules as the songs card. Names come from the
+   **manual roster** `data/teammates.json` (user's decision: no OCR). Each entry
+   `{"name": "TOB2TA", "from": "YYYY-MM-DD"?, "to": "YYYY-MM-DD"?}`: with dates the person is
+   listed only in videos whose clip dates overlap that range, without dates in every video.
+   Also printed as `Played with: ...` in the description. Why manual: the names visible in the
+   clips are the Discord voice overlay (nicknames change, low contrast, not necessarily the Hunt
+   squad), so automatic reading would be unreliable. `tesseract` is installed if that is ever wanted.
 1. **Songs card** - small grey `MUSIC` header and one line `ARTIST · TITLE` per song that was
    actually audible in this part (a track starting <3 s before the end does not count).
    Length = 2.5 s + 0.9 s per song (max 10 s). Layout scales: 1-3 songs large, up to 8 one

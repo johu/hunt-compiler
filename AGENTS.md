@@ -12,7 +12,8 @@ free disk space. **The user uploads manually. You never upload and never delete 
 ~/src/hunt-compiler/                 this project (ordinary git repo, NOT dotfiles/cfg)
   huntcomp.py      the pipeline (plan | segments | mix | all)
   config.toml      every tunable decision (levels, fades, text, encode)
-  data/            hunt_versions.json (date -> game version), weapon_names.json (intro overrides)
+  data/            hunt_versions.json (date -> game version), weapon_names.json (intro overrides),
+                   teammates.json (manual roster for the outro 'PLAYED WITH' card; user maintains)
   docs/            decisions.md (what/why), hunt-versions.md, music-sources.md
   music/           user-supplied royalty-free tracks + credits.json
   fonts/           Bebas Neue (OFL)

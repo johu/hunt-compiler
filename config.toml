@@ -41,6 +41,7 @@ text       = "THANKS FOR WATCHING"
 duration_s = 6.0
 fade_in_s  = 1.2
 fade_out_s = 2.0
+teammates_header  = "PLAYED WITH"   # card before the music card; names from data/teammates.json
 songs_base_s       = 3.5   # "MUSIC" card shown before the thank-you card
 songs_per_track_s  = 1.2
 songs_max_s        = 12.0

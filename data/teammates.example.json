@@ -1,0 +1,7 @@
+{
+ "_note": "Copy this file to data/teammates.json (which is git-ignored) and replace the examples. name = text on the card. Optional: dirs = only for these weapon directories; from/to (YYYY-MM-DD) = period, a person is listed when at least ONE scene of the video falls inside it. No dirs/dates = listed in every video. No matching names = no card.",
+ "teammates": [
+  {"name": "ExamplePlayer"},
+  {"name": "AnotherExample", "from": "2023-01-01", "to": "2023-06-30", "dirs": ["mosin"]}
+ ]
+}

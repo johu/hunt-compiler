@@ -596,20 +596,35 @@ def song_display(credit, track):
     return sname.replace(" - ", " \u00b7 ", 1)
 
 
+def load_teammates(part_first, part_last):
+    """Names from data/teammates.json, each with an optional from/to period.
+    Listed when the period overlaps the part's clip dates; no period = always."""
+    p = ROOT / "data/teammates.json"
+    if not p.exists():
+        return []
+    out = []
+    for t in json.loads(p.read_text()).get("teammates", []):
+        lo = dt.date.fromisoformat(t["from"]) if t.get("from") else dt.date.min
+        hi = dt.date.fromisoformat(t["to"]) if t.get("to") else dt.date.max
+        if lo <= part_last and hi >= part_first and t["name"] not in out:
+            out.append(t["name"])
+    return out
+
+
 def songs_card_s(cfg, n):
     O = cfg["outro"]
     return min(O["songs_max_s"], O["songs_base_s"] + O["songs_per_track_s"] * n)
 
 
-def make_songs_card(cfg, path, entries):
-    """'MUSIC' header + one line per song; two columns when there are many."""
+def make_songs_card(cfg, path, entries, header="MUSIC"):
+    """Header + one line per entry; two columns when there are many."""
     W, H = cfg["video"]["width"], cfg["video"]["height"]
     O, tcfg = cfg["outro"], cfg["text"]
     cap = O["songs_max_listed"]
     shown = entries[:cap]
     extra = len(entries) - len(shown)
     if extra > 0:
-        shown.append(f"+ {extra} MORE TRACKS  \u00b7  SEE DESCRIPTION")
+        shown.append(f"+ {extra} MORE  \u00b7  SEE DESCRIPTION")
     cols = 2 if len(shown) > 8 else 1
     per = -(-len(shown) // cols)
     colw = W * (0.44 if cols == 2 else 0.8)
@@ -629,7 +644,7 @@ def make_songs_card(cfg, path, entries):
     rowh = size * 1.45
     block = hsize + hsize * 0.9 + per * rowh
     y0 = (H - block) / 2
-    draw_tracked(d, "MUSIC", hfont, W / 2, y0 + hsize * 0.82, hsize * tcfg["version_tracking"],
+    draw_tracked(d, header, hfont, W / 2, y0 + hsize * 0.82, hsize * tcfg["version_tracking"],
                  tcfg["version_color"])
     y1 = y0 + hsize + hsize * 0.9
     centers = [W / 2] if cols == 1 else [W * 0.27, W * 0.73]
@@ -723,6 +738,17 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
                                  else short_date(sc.start)))
             seq += [card, scene]
             t += vdur(card) + vdur(scene)
+        O = cfg["outro"]
+        team = load_teammates(psc[0].start.date(), psc[-1].start.date())
+        if team:
+            tcd = songs_card_s(cfg, len(team))
+            tpng = seg_dir / f"team_{h8(team, cfg['text'], O['teammates_header'])}.png"
+            tmkv = tpng.with_suffix(f".{h8(tcd, cfg['video'])}.mkv")
+            if not tpng.exists():
+                make_songs_card(cfg, tpng, team, header=O["teammates_header"])
+            render_card(cfg, tpng, tmkv, tcd, O["songs_fade_s"], O["songs_fade_s"])
+            seq.append(tmkv)
+            t += vdur(tmkv)
         D_base = t
         _, thanks, _ = outro_spec(cfg, seg_dir)
         if not thanks.exists():
@@ -747,7 +773,6 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
                 if new == used:
                     break
                 used = new
-            O = cfg["outro"]
             entries = [song_display(credits.get(u.name), u) for u in used]
             cd = songs_card_s(cfg, len(used))
             spng = seg_dir / f"songs_{h8(entries, cfg['text'], O)}.png"
@@ -807,6 +832,8 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         vs = sorted({sc.version for sc in psc if sc.version})
         if vs:
             desc += ["", "Game versions in this video: " + ", ".join(vs)]
+        if team:
+            desc += ["", "Played with: " + ", ".join(team)]
         lines_, foots = [], []
         for u in used:
             c = credits.get(u.name)
