@@ -5,6 +5,8 @@
   upload.py plan                 read-only preview of titles, schedule and checks
   upload.py upload [--only DIR] [--limit N] [--go]
                                  upload, set thumbnail, add to the playlist (dry run without --go)
+  upload.py upload --reupload --only DIR [--publish-at 'YYYY-MM-DD HH:MM'] [--go]
+                                 upload a new copy of a video, the old one stays
   upload.py update-description [--only DIR] [--go]
                                  push the local description to the live video
   upload.py verify               check processing and duration, then mark uploaded
@@ -205,15 +207,29 @@ def upload_one(yt, cfg, e, playlist_id):
     return vid, publish_utc
 
 
-def cmd_upload(cfg, only, limit, go):
+def cmd_upload(cfg, only, limit, go, reupload=False, publish_at=None):
     manifest, mp, plan = build_plan(cfg)
-    todo = [e for e in plan if not e["manifest"].get("youtube_id") and (not only or e["key"].startswith(only + "/"))]
+    if reupload:
+        # re-upload: needs --only, creates a new video, never deletes the old
+        if not only:
+            sys.exit("--reupload needs --only <directory>")
+        todo = [e for e in plan if e["manifest"].get("youtube_id") and e["key"].startswith(only + "/")]
+    else:
+        todo = [e for e in plan if not e["manifest"].get("youtube_id") and (not only or e["key"].startswith(only + "/"))]
     todo = todo[:limit]
     if not todo:
         sys.exit("nothing to upload")
+    tz = ZoneInfo(cfg["publish"]["timezone"])
     for e in todo:
+        if reupload:
+            if publish_at:
+                e["publish_at"] = dt.datetime.strptime(publish_at, "%Y-%m-%d %H:%M").replace(tzinfo=tz)
+            if e["publish_at"] <= dt.datetime.now(tz) + dt.timedelta(minutes=30):
+                sys.exit(f"the scheduled time {e['publish_at']:%Y-%m-%d %H:%M} is in the past/too close: "
+                         "pass --publish-at 'YYYY-MM-DD HH:MM' (local time)")
         probs = check_entry(e)
-        print(f"- {e['title']}  ({e['size_gb']:.1f} GB)  publish {e['publish_at']:%Y-%m-%d %H:%M %Z}")
+        print(f"- {e['title']}  ({e['size_gb']:.1f} GB)  publish {e['publish_at']:%Y-%m-%d %H:%M %Z}"
+              + (f"   REUPLOAD (old video https://youtu.be/{e['manifest']['youtube_id']} stays untouched)" if reupload else ""))
         if probs:
             sys.exit("  refusing: " + "; ".join(probs))
     if not go:
@@ -225,6 +241,8 @@ def cmd_upload(cfg, only, limit, go):
         print(f"uploading {e['title']} ...", flush=True)
         vid, pub_utc = upload_one(yt, cfg, e, playlist_id)
         m = manifest[e["key"]]
+        if reupload:        # remember the replaced id; deleting it is up to the user
+            m.setdefault("previous_youtube_ids", []).append(m["youtube_id"])
         m.update(youtube_id=vid, publish_at=e["publish_at"].isoformat(), publish_at_utc=pub_utc,
                  title=e["title"], uploaded=False, verified=False)
         mp.write_text(json.dumps(manifest, indent=1))     # saved right after each upload
@@ -298,6 +316,9 @@ def main():
     ap.add_argument("--only", help="weapon directory name")
     ap.add_argument("--limit", type=int, default=1)
     ap.add_argument("--go", action="store_true", help="really upload (otherwise dry run)")
+    ap.add_argument("--reupload", action="store_true",
+                    help="upload a NEW copy of an already uploaded video (needs --only); the old one is NOT deleted")
+    ap.add_argument("--publish-at", help="with --reupload: new release time 'YYYY-MM-DD HH:MM' (local)")
     a = ap.parse_args()
     cfg = load_cfg()
     if a.cmd == "auth":
@@ -305,7 +326,7 @@ def main():
     elif a.cmd == "plan":
         cmd_plan(cfg)
     elif a.cmd == "upload":
-        cmd_upload(cfg, a.only, a.limit, a.go)
+        cmd_upload(cfg, a.only, a.limit, a.go, a.reupload, a.publish_at)
     elif a.cmd == "update-description":
         cmd_update_description(cfg, a.only, a.go)
     else:

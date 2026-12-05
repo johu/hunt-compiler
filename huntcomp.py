@@ -842,7 +842,7 @@ def split_parts(scenes, cfg):
     intro_s, card_s = cfg["intro"]["duration_s"], cfg["transition"]["card_s"]
     parts, cur, dur, size = [], [], intro_s, 0.0
     for sc in scenes:
-        sz = sum(c.size * (t1 - t0) / c.dur for c, t0, t1 in sc.segs)
+        sz = sum(c.size * (t1 - t0) / c.dur for c, t0, t1 in sc.segs) * (1.8 if cfg["video"]["height"] > 1440 else 1.0)
         add = sc.dur + card_s
         if cur and (dur + add > o["max_hours"] * 3600 or size + sz > o["max_gb"] * 1e9):
             parts.append(cur); cur, dur, size = [], intro_s, 0.0
@@ -1056,7 +1056,14 @@ def make_songs_card(cfg, path, entries, header="MUSIC"):
     draw_tracked(d, header, hfont, W / 2, y0 + hsize * 0.82, hsize * tcfg["version_tracking"],
                  tcfg["version_color"])
     y1 = y0 + hsize + hsize * 0.9
-    centers = [W / 2] if cols == 1 else [W * 0.27, W * 0.73]
+    colsets = [shown[c * per:(c + 1) * per] for c in range(cols)]
+    widths = [max(tracked_width(e.upper(), font, size * trk) for e in cs) for cs in colsets]
+    gap = max(size * 3, W * 0.06)                       # space between the columns
+    x0 = (W - (sum(widths) + gap * (cols - 1))) / 2     # the whole block of columns is centred on the frame
+    centers, x = [], x0
+    for wd in widths:
+        centers.append(x + wd / 2)
+        x += wd + gap
     for i, e in enumerate(shown):
         col, row = divmod(i, per)
         draw_tracked(d, e.upper(), font, centers[col], y1 + row * rowh + size * 0.82, size * trk, "#FFFFFF")

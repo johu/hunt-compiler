@@ -7,20 +7,24 @@ work_root    = "~/src/hunt-compiler/work"      # intermediates; safe to delete a
 music_dir    = "~/src/hunt-compiler/music"     # user-supplied royalty-free tracks
 
 [video]
-width  = 2560
-height = 1440
+width  = 3840               # default output is 4K; see [profiles.hd] and [profiles.classic]
+height = 2160
 fps    = 60
 colorspace = "bt709"        # NVIDIA tags clips as smpte170m (BT.601); content is HD/BT.709
 encoder = "h264_nvenc"
 nvenc_preset = "p5"
 cq = 20                     # quality (lower = better/bigger)
-maxrate = "50M"
-bufsize = "100M"
+maxrate = "90M"
+bufsize = "180M"
 
 [grade]                     # saturation plus adaptive brightness and contrast per scene
 enabled      = true
 saturation   = 1.50         # all scenes
-sharpen      = 0.7          # CAS strength 0..1, up to 50 % weaker on lifted scenes
+sharpen      = 0.5          # CAS strength 0..1, up to 50 % weaker on lifted scenes
+contrast_base  = 1.10       # global contrast on mids and highlights, fades out in dark scenes
+clarity        = 0.30       # local contrast (large-radius unsharp, luma)
+denoise_lifted = true       # lifted dark scenes: denoise before the lift ...
+dither_lifted  = true       # ... and deband plus light noise after, against banding
 target_luma  = 0.28         # scenes with mean luma below this are lifted (gamma) towards it ...
 gamma_max    = 1.9          # ... but never more than this (night)
 highlight_ref = 0.85        # the lift fades out as p95 luma rises from highlight_lo to this
@@ -116,24 +120,24 @@ order            = "alphabetical"        # release order: alphabetical | manifes
 hold_days    = 30
 pending_root = "~/videos/_pending_delete"   # same filesystem as the clips, so moves are instant
 
-# alternative looks: huntcomp DIR all --profile alt
-# more contrast, clarity, gentler CAS, dark-scene denoise and dither
-[profiles.alt.grade]
-contrast_base  = 1.10
-clarity        = 0.30
-sharpen        = 0.5
-denoise_lifted = true
-dither_lifted  = true
+# profiles: huntcomp DIR all --profile NAME; output is suffixed
+# the default above is the former alt4k, see docs/quality-research.md
+[profiles.hd]                # new look at 2560x1440 (smaller files)
+[profiles.hd.video]
+width   = 2560
+height  = 1440
+maxrate = "50M"
+bufsize = "100M"
 
-# same look at 4K: YouTube streams 4K uploads at a higher bitrate
-[profiles.alt4k.grade]
-contrast_base  = 1.10
-clarity        = 0.30
-sharpen        = 0.5
-denoise_lifted = true
-dither_lifted  = true
-[profiles.alt4k.video]
-width   = 3840
-height  = 2160
-maxrate = "90M"
-bufsize = "180M"
+[profiles.classic]           # the original look (until round 9) at 2560x1440
+[profiles.classic.grade]
+sharpen        = 0.7
+contrast_base  = 1.0
+clarity        = 0.0
+denoise_lifted = false
+dither_lifted  = false
+[profiles.classic.video]
+width   = 2560
+height  = 1440
+maxrate = "50M"
+bufsize = "100M"

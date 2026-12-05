@@ -45,7 +45,10 @@ behaviour through `config.toml` and update `docs/decisions.md` when the user cha
    user's explicit go-ahead for that directory.** User decided: delete everything after the hold.
    `huntcomp DIR clean-work` removes stale tuning intermediates (dry run by default).
 
-Alternative looks: `huntcomp DIR all --profile alt|alt4k` (see `docs/quality-research.md`; suffix `[alt]`, not in manifest).
+Default output is 4K (3840x2160). Other looks: `--profile hd` (new look, 1440p) / `--profile classic` (old look, 1440p); see
+`docs/quality-research.md` (suffix `[name]`, not in manifest). 4K files are ~1.8x the source size: check disk BEFORE building a big
+directory (winfield will not fit without measures, see docs/decisions.md).
+Re-upload of a changed video: `upload.py upload --reupload --only DIR --publish-at ...` (old video is never deleted automatically).
 A/B variants (e.g. grade strength): `huntcomp DIR all --saturation 1.4 --suffix " [sat 1.40]"` writes
 separate files next to the normal output and does not touch `manifest.json`.
 

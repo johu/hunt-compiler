@@ -126,6 +126,19 @@ denoise+deband+dither on lifted dark scenes) and `--profile alt4k` (same + 3840x
 unchanged until the user compares the variants (ideally as private uploads on YouTube). Teammate **<name>** added to martini.
 Cards scale with the output width (text sizes in config are for 2560x1440).
 
+## 4K is the default (round 10)
+User compared standard / alt / alt4k on martini and chose **alt4k**. It is now the default: 3840x2160, VBR CQ 20, maxrate 90M,
+new look (contrast x1.10 on mids/highlights, clarity 0.30, CAS 0.5, denoise+deband+dither on lifted scenes). Old look =
+`--profile classic` (2560x1440), new look at 1440p = `--profile hd`. Output is ~1.8x the source bytes (martini 2.3 GB -> 3.8 GB,
+cyclone 0.75 -> 1.23 GB); a part's size estimate uses that factor.
+**Disk consequence:** sources + segments + final are all ~1-1.8x the source each. Process one directory at a time; the biggest
+(winfield 145 GB -> ~260 GB output + ~260 GB segments + 145 GB sources) will NOT fit in ~660 GB free without measures
+(build/clean per part, lower 4K bitrate, or HEVC) - decide before building winfield. Upload time at 4K ~34 GB per hour of video.
+Two-column name/song cards: the block of columns is centred on the frame (column gap = max(3 x font size, 6 % width)).
+Cyclone re-rendered in 4K (same single track "Energy"); the uploaded 1440p version is kept locally as `[1440p]`.
+`upload.py upload --reupload --only DIR [--publish-at ...]` uploads a NEW copy of an uploaded video; the old video is never
+deleted by the tool (the user removes/unschedules it in Studio, or explicitly asks for an API action).
+
 ## Description size (YouTube limit 5000 bytes)
 Chapters + credits can exceed it on big directories. Therefore: (1) at most `music_max_unique` = 12
 different songs per video (a seeded subset that is cycled), which bounds the credit block; (2) chapters

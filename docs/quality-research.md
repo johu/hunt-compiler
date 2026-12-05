@@ -17,6 +17,8 @@ Readable sources (web search; Reddit pages could not be fetched, so no Reddit co
 ## What the current ("default") look already does
 Saturation x1.5, adaptive shadow lift (night/interiors), contrast on flat scenes (fog), CAS sharpening 0.7 (weaker on lifted scenes).
 
+> **Update (round 10): the former `alt4k` is now the DEFAULT** (the user chose it). `alt` was renamed `hd`; the former default is `classic`.
+
 ## Alt profiles (config.toml `[profiles.*]`, build with `--profile alt` / `--profile alt4k`)
 | | default | alt | alt4k |
 |---|---|---|---|
