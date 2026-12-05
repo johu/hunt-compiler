@@ -36,10 +36,17 @@ fade_in_s  = 0.8
 fade_out_s = 0.6
 accent     = "#E8E8E8"      # thin line colour
 
+[outro]
+text       = "THANKS FOR WATCHING"
+duration_s = 4.0
+fade_in_s  = 0.8
+fade_out_s = 1.2
+
 [text]
 font = "fonts/BebasNeue-Regular.ttf"
 intro_size      = 190
 intro_tracking  = 0.28      # letter spacing as fraction of font size
+outro_size      = 130
 date_size       = 120
 date_tracking   = 0.12
 version_size    = 56

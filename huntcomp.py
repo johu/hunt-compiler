@@ -267,6 +267,13 @@ def card_spec(cfg, seg_dir, sc, show):
     return png, png.with_suffix(f".{h8(dur, tf, cfg['video'])}.mkv"), lines, dur, tf
 
 
+def outro_spec(cfg, seg_dir):
+    O = cfg["outro"]
+    lines = [(O["text"], "outro_size", "intro_tracking", "#FFFFFF")]
+    png = seg_dir / f"outro_{h8(lines, cfg['text'], O)}.png"
+    return png, png.with_suffix(".mkv"), lines
+
+
 def venc(cfg):
     v = cfg["video"]
     cs = v["colorspace"]
@@ -454,6 +461,11 @@ def main():
                 out = seg_dir / f"scene_{key}.mkv"
                 print(f"[{n}/{total}] {sc.start:%Y-%m-%d %H:%M} ({sc.dur:.1f}s)", flush=True)
                 render_scene(cfg, sc, out)
+            opng, omkv, olines = outro_spec(cfg, seg_dir)
+            if not opng.exists():
+                make_card(cfg, opng, olines, accent_line=W * 0.12)
+            O = cfg["outro"]
+            render_card(cfg, opng, omkv, O["duration_s"], O["fade_in_s"], O["fade_out_s"])
 
     if a.stage in ("mix", "all"):
         mix_parts(cfg, name, parts, work, seg_dir, a.no_music, cache, cpath, clips)
@@ -541,6 +553,16 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips):
                                  else short_date(sc.start)))
             seq += [card, scene]
             t += vdur(card) + vdur(scene)
+        _, outro, _ = outro_spec(cfg, seg_dir)
+        if not outro.exists():
+            sys.exit("missing outro segment - run the 'segments' stage first")
+        seq.append(outro)
+        t += vdur(outro)
+        # chapters need 0:00 first and >= 10 s each:
+        # the first game's chapter starts at 0:00
+        chapters = [c for c in chapters if c[1] != "Intro"]
+        if chapters:
+            chapters[0] = (0.0, chapters[0][1])
         D = t
         first, last = psc[0].start.date(), psc[-1].start.date()
         base = f"{name} - part {pi:02d} ({first} to {last})"

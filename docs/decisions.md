@@ -50,6 +50,15 @@ Black, weapon name centred (directory name uppercased, overrides in
 `data/weapon_names.json`), thin white line below, 3.0 s, fade in 0.8 s / out 0.6 s.
 Multi-part videos add a small `PART 02` line.
 
+## Outro
+Black, `THANKS FOR WATCHING` centred with the same thin line as the intro, 4.0 s
+(fade in 0.8 s / out 1.2 s). Added to the end of every part. Config `[outro]`.
+
+## YouTube chapters
+YouTube ignores chapters unless the first one is at 0:00 and every chapter lasts >= 10 s.
+So there is no "Intro" chapter (3 s) and no "Outro" chapter (4 s): the first game's chapter
+starts at 0:00 and the last one runs to the end.
+
 ## Audio
 * Game sound `-9 dB` (`audio.game_gain_db`).
 * Music `-16 dB` relative to the **original** game loudness (`audio.music_offset_db`):

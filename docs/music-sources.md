@@ -141,3 +141,9 @@ download folder.
 * YouTube Audio Library: no API, needs a logged-in Studio. Zen (Firefox-based) cannot be
   driven by the Chrome DevTools tool and has no remote-debugging port; the user chose not
   to automate it.
+
+## Music taste notes (from review)
+* User likes **drum'n'bass** and "Intro" by The xx (<https://www.youtube.com/watch?v=xMV6l2y67rk>,
+  commercial label release, no free licence -> **not usable**; do not rip it from YouTube).
+  Use similar free tracks instead: DnB / melodic build-ups from NCS (manual download),
+  Pixabay (avoid "YouTube Content ID"-labelled tracks), Jamendo.
