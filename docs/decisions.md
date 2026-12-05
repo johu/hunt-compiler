@@ -94,6 +94,20 @@ YouTube ignores chapters unless the first one is at 0:00 and every chapter lasts
 So there is no "Intro" chapter (3 s) and no "Outro" chapter (4 s): the first game's chapter
 starts at 0:00 and the last one runs to the end.
 
+## Colour grade *(code: `scene_stats`, `grade_params`, `[grade]`)*
+Hunt looks washed out and night/fog scenes are hard to see (feedback round 5). Grade is applied
+per scene in the scene encode (`eq` filter on the YUV frames, no colour-space conversion), and
+to the thumbnail frame:
+* **Saturation x1.20** on every scene (flat boost; the footage is desaturated overall).
+* **Dark scenes lifted** (night, interiors): luma is measured on 4 frames per clip segment;
+  if mean luma < 0.30 a gamma lift pulls it towards 0.30, capped at gamma 1.9. Bright scenes
+  get none. Highlights are untouched (gamma only moves midtones/shadows).
+* **Flat scenes get contrast** (fog/haze): if luma std < 0.11, contrast up to x1.35.
+* Calibrated on 70 random clips: median mean luma 0.27, 5 % below 0.09 (night), median std 0.14,
+  flattest 0.045. `plan` prints `grade gX cY` per scene so the effect is visible before encoding.
+* Limits: 8-bit lifting amplifies noise/banding a little in very dark scenes; the lift is capped
+  for that reason. Tune `gamma_max`, `target_luma`, `saturation` in `config.toml`.
+
 ## Audio
 * Game sound `-9 dB` (`audio.game_gain_db`).
 * Music `-16 dB` relative to the **original** game loudness (`audio.music_offset_db`):

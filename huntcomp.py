@@ -9,7 +9,7 @@
 
 Sources are never modified; settings live in config.toml.
 """
-import argparse, bisect, datetime as dt, hashlib, json, os, random, re, subprocess, sys, tomllib
+import argparse, bisect, math, datetime as dt, hashlib, json, os, random, re, subprocess, sys, tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -127,6 +127,7 @@ class Scene:
     start: dt.datetime = None
     version: str = ""
     overlaps: list = field(default_factory=list)  # human readable
+    grade: tuple = None                           # (gamma, contrast, saturation) or None
     new_game: bool = True                         # False: same match as previous scene
 
 
@@ -202,6 +203,56 @@ def audio8k_cached(clip, cache):
             _a8.clear()
         _a8[k] = audio8k(clip.path)
     return _a8[k]
+
+
+# --- color grade ---
+def frame_stats(path, t):
+    """(mean, std) of luma, 0..1, from a 160x90 grab."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.3f}", "-i", str(path), "-frames:v", "1",
+                        "-vf", "scale=160:90", "-pix_fmt", "gray", "-f", "rawvideo", "-"],
+                       capture_output=True)
+    if len(r.stdout) != 160 * 90:
+        return None
+    g = np.frombuffer(r.stdout, dtype=np.uint8).astype(np.float32) / 255
+    return float(g.mean()), float(g.std())
+
+
+def scene_stats(sc, cache):
+    L = cache.setdefault("luma", {})
+    ms, ss = [], []
+    for clip, t0, t1 in sc.segs:
+        for fr in (0.15, 0.4, 0.65, 0.9):
+            t = t0 + (t1 - t0) * fr
+            key = f"{clip.path.name}|{t:.1f}"
+            if key not in L:
+                L[key] = frame_stats(clip.path, t)
+            if L[key]:
+                ms.append(L[key][0]); ss.append(L[key][1])
+    return (float(np.mean(ms)), float(np.mean(ss))) if ms else (0.3, 0.15)
+
+
+def grade_params(cfg, mean, std):
+    """Per-scene grade: lift dark scenes, add contrast to flat ones, boost saturation.
+    Returns (gamma, contrast, saturation) or None."""
+    G = cfg["grade"]
+    if not G["enabled"]:
+        return None
+    gamma = 1.0
+    if mean < G["target_luma"]:
+        gamma = min(G["gamma_max"], math.log(max(mean, 0.02)) / math.log(G["target_luma"]))
+    contrast = 1.0
+    if std < G["flat_std"]:
+        contrast = min(G["contrast_max"], (G["flat_std"] / max(std, 0.02)) ** 0.6)
+    return round(gamma, 2), round(contrast, 2), G["saturation"]
+
+
+def grade_vf(g):
+    return f"eq=contrast={g[1]}:gamma={g[0]}:saturation={g[2]}" if g else None
+
+
+def scene_key(cfg, sc):
+    return h8([(c.path.name, round(t0, 3), round(t1, 3)) for c, t0, t1 in sc.segs],
+              cfg["video"], cfg["transition"]["fade_s"], sc.grade, cfg["grade"])
 
 
 # --- cards ---
@@ -324,7 +375,7 @@ def render_scene(cfg, sc, out):
                      + ("" if (clip.w, clip.h) == (W, H) else
                         f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
                         f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,")
-                     + f"setsar=1,format=yuv420p[v{i}]")
+                     + "setsar=1," + (grade_vf(sc.grade) + "," if sc.grade else "") + f"format=yuv420p[v{i}]")
         if clip.has_audio:
             parts.append(f"[{i}:a]atrim=start={t0:.4f}:end={t1:.4f},asetpts=PTS-STARTPTS,"
                          f"aresample=48000,aformat=channel_layouts=stereo[a{i}]")
@@ -403,8 +454,10 @@ def make_thumbnail(cfg, name, pi, nparts, psc, out_jpg, work):
     W, H = T["width"], T["height"]
     clip, t = pick_frame(cfg, psc)
     frame = work / f"thumb_frame_{pi:02d}.png"
+    st = frame_stats(clip.path, t)
+    gvf = grade_vf(grade_params(cfg, *st)) if st else None
     run(["ffmpeg", "-y", "-v", "error", "-ss", f"{t:.3f}", "-i", clip.path, "-frames:v", "1",
-         "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}", frame])
+         "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H}" + (f",{gvf}" if gvf else ""), frame])
     img = Image.open(frame).convert("RGB")
     # darken the text side and the bottom
     xs = np.linspace(0, 1, W)[None, :]
@@ -529,12 +582,16 @@ def main():
     cpath.write_text(json.dumps(cache))
     parts = split_parts(scenes, cfg)
 
+    for sc in scenes:
+        sc.grade = grade_params(cfg, *scene_stats(sc, cache))
+    cpath.write_text(json.dumps(cache))
     ndrop = len(clips) - sum(len(s.segs) for s in scenes)
     print(f"{name}: {len(clips)} clips -> {len(scenes)} scenes, {len(parts)} part(s)"
           f"{f' ({ndrop} fully-contained dropped)' if ndrop else ''}")
     for i, sc in enumerate(scenes, 1):
         tag = (f"  scene {i:3d} {sc.start:%Y-%m-%d %H:%M:%S}  v{sc.version:<6} {sc.dur:6.1f}s  "
-               f"{len(sc.segs)} clip(s)  {'NEW GAME' if sc.new_game else 'same game'}")
+               f"{len(sc.segs)} clip(s)  {'NEW GAME' if sc.new_game else 'same game'}"
+               + (f"  grade g{sc.grade[0]} c{sc.grade[1]}" if sc.grade else ""))
         print(tag)
         for o in sc.overlaps:
             print("       ", o)
@@ -564,8 +621,7 @@ def main():
                 if not cpng.exists():
                     make_card(cfg, cpng, clines)
                 render_card(cfg, cpng, cmkv, cdur, ctf, ctf)
-                key = h8([(c.path.name, round(t0, 3), round(t1, 3)) for c, t0, t1 in sc.segs],
-                         cfg["video"], F)
+                key = scene_key(cfg, sc)
                 out = seg_dir / f"scene_{key}.mkv"
                 print(f"[{n}/{total}] {sc.start:%Y-%m-%d %H:%M} ({sc.dur:.1f}s)", flush=True)
                 render_scene(cfg, sc, out)
@@ -727,8 +783,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         for si, sc in enumerate(psc):
             show = sc.new_game or si == 0
             _, card, _, _, _ = card_spec(cfg, seg_dir, sc, show)
-            key = h8([(c.path.name, round(t0, 3), round(t1, 3)) for c, t0, t1 in sc.segs],
-                     cfg["video"], F)
+            key = scene_key(cfg, sc)
             scene = seg_dir / f"scene_{key}.mkv"
             for f in (card, scene):
                 if not f.exists():
