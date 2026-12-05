@@ -78,7 +78,8 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
   When a weapon video is built, before its directory can be cleaned up, copy (`cp -n`, same file name, existing
   files skipped) into `progress` every clip dated 2021-08-15 to 2021-08-22 (P100 day plus 7 days; the P100 day
   itself also goes into `p100 day`) and every clip the user tagged `progress`. Tell the user what was copied.
-  Cleanup of a weapon directory must not start before this is done. Done for cyclone, martini and centenial.
+  Cleanup of a weapon directory must not start before this is done, and not before the user has been asked which
+  of its scenes to tag `progress`. Copied so far: cyclone, martini, centenial (week window); their tagging is open.
 * Do not invent music. Only tracks in `music/` (royalty-free; see `docs/music-sources.md`).
   `~/music` is copyrighted label music - do not use it.
 * Hunt versions come from the wiki-scraped table only. Clips newer than the last table
@@ -108,8 +109,8 @@ See `docs/publishing.md` (options researched; nothing automated; ask before anyt
 ## Progress video (built last)
 A chronological road-to-Prestige-100 video across all weapons, ending with the P100 day. It is built after every
 weapon directory, because its clips come from all of them.
-* While curating each directory, ask the user which scenes belong in it (milestones, firsts, notable games) and
-  tag them `progress`; copy them into `progress` as above.
+* Once a weapon video is done, and always before its cleanup, show the user the scenes and ask which belong in it
+  (milestones, firsts, notable games). Tag them `progress` and copy them into `progress` as above.
 * Budget: about 150 clips (24 GB) in `progress`, for a video of 10-15 minutes (about 36 clips of 25 s). Warn the
   user when the pool passes the budget.
 * Chapters are per period (year, update) instead of per game. It needs more music tracks than a weapon video.
