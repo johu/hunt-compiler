@@ -3,7 +3,7 @@
 
   upload.py auth                 one-time Google sign-in, stores a token
   upload.py plan                 read-only preview of titles, schedule and checks
-  upload.py upload [--only DIR] [--limit N] [--go]
+  upload.py upload [--only DIR] [--limit N] [--publish-at 'YYYY-MM-DD HH:MM'] [--go]
                                  upload, set thumbnail, add to the playlist (dry run without --go)
   upload.py upload --reupload --only DIR [--publish-at 'YYYY-MM-DD HH:MM'] [--go]
                                  upload a new copy of a video, the old one stays
@@ -221,12 +221,11 @@ def cmd_upload(cfg, only, limit, go, reupload=False, publish_at=None):
         sys.exit("nothing to upload")
     tz = ZoneInfo(cfg["publish"]["timezone"])
     for e in todo:
-        if reupload:
-            if publish_at:
-                e["publish_at"] = dt.datetime.strptime(publish_at, "%Y-%m-%d %H:%M").replace(tzinfo=tz)
-            if e["publish_at"] <= dt.datetime.now(tz) + dt.timedelta(minutes=30):
-                sys.exit(f"the scheduled time {e['publish_at']:%Y-%m-%d %H:%M} is in the past/too close: "
-                         "pass --publish-at 'YYYY-MM-DD HH:MM' (local time)")
+        if publish_at:
+            e["publish_at"] = dt.datetime.strptime(publish_at, "%Y-%m-%d %H:%M").replace(tzinfo=tz)
+        if (reupload or publish_at) and e["publish_at"] <= dt.datetime.now(tz) + dt.timedelta(minutes=30):
+            sys.exit(f"the scheduled time {e['publish_at']:%Y-%m-%d %H:%M} is in the past/too close: "
+                     "pass --publish-at 'YYYY-MM-DD HH:MM' (local time)")
         probs = check_entry(e)
         print(f"- {e['title']}  ({e['size_gb']:.1f} GB)  publish {e['publish_at']:%Y-%m-%d %H:%M %Z}"
               + (f"   REUPLOAD (old video https://youtu.be/{e['manifest']['youtube_id']} stays untouched)" if reupload else ""))
@@ -326,7 +325,7 @@ def main():
     ap.add_argument("--go", action="store_true", help="really upload (otherwise dry run)")
     ap.add_argument("--reupload", action="store_true",
                     help="upload a NEW copy of an already uploaded video (needs --only); the old one is NOT deleted")
-    ap.add_argument("--publish-at", help="with --reupload: new release time 'YYYY-MM-DD HH:MM' (local)")
+    ap.add_argument("--publish-at", help="release time 'YYYY-MM-DD HH:MM' (local), overrides the planned slot")
     a = ap.parse_args()
     cfg = load_cfg()
     if a.cmd == "auth":
