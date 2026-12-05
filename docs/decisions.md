@@ -144,6 +144,14 @@ Cyclone 4K was uploaded as a NEW video `<video-id>` (private, scheduled 2026-12-
 playlist); the manifest keeps the replaced id in `previous_youtube_ids` (`<video-id>`, private, same schedule). The old video
 is NOT deleted/unscheduled by the tools: user decision pending (delete in Studio, or ask the agent to unschedule it).
 
+## Martini final state (round 12)
+Martini rebuilt with the default settings (4K, new look, outro with the centred two-column teammates card, 9 teammates incl.
+<name>, NCS music, scene 14 excluded, scenes 4/5 trimmed). Bug fixed on the way: the songs/teammates card PNG cache key
+did not include the layout code, so an old layout would have been reused; keys now include `LAYOUT_REV` (bump it when the
+card layout changes). Removed (user said unneeded / superseded): cyclone `[1440p]` files, martini `[alt]` and `[alt4k]` A/B
+files, martini `_debug`, the 1440p and debug work caches (28 GB). The first cyclone upload `<video-id>` was deleted by the
+user in Studio; the 4K re-upload `<video-id>` is verified.
+
 ## Description size (YouTube limit 5000 bytes)
 Chapters + credits can exceed it on big directories. Therefore: (1) at most `music_max_unique` = 12
 different songs per video (a seeded subset that is cycled), which bounds the credit block; (2) chapters

@@ -348,6 +348,7 @@ def grade_vf(g):
     return out
 
 
+LAYOUT_REV = 2   # bump when the song/teammate card layout changes
 GRADE_REV = 9   # bump when the grade changes (drops cached segments)
 
 
@@ -1217,7 +1218,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         team = load_teammates([sc.start.date() for sc in psc], O["teammates_sort"], name)
         if team:
             tcd = songs_card_s(cfg, len(team))
-            tpng = seg_dir / f"team_{h8(team, cfg['text'], O['teammates_header'])}.png"
+            tpng = seg_dir / f"team_{h8(team, cfg['text'], O['teammates_header'], LAYOUT_REV)}.png"
             tmkv = tpng.with_suffix(f".{h8(tcd, cfg['video'])}.mkv")
             if not tpng.exists():
                 make_songs_card(cfg, tpng, team, header=O["teammates_header"])
@@ -1250,7 +1251,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
                 used = new
             entries = [song_display(credits.get(u.name), u) for u in used]
             cd = songs_card_s(cfg, len(used))
-            spng = seg_dir / f"songs_{h8(entries, cfg['text'], O)}.png"
+            spng = seg_dir / f"songs_{h8(entries, cfg['text'], O, LAYOUT_REV)}.png"
             smkv = spng.with_suffix(f".{h8(cd, cfg['video'])}.mkv")
             if not spng.exists():
                 make_songs_card(cfg, spng, entries)
