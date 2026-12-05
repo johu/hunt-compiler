@@ -134,7 +134,9 @@ the YUV frames (no colour-space conversion). Not `eq`: its gamma treats studio-r
   get none. Highlights are untouched. A black-point offset (0.07 x (gamma-1)) keeps the deepest
   shadows deep after the lift.
 * **Flat scenes get contrast** (fog/haze): if luma std < 0.11 **and** mean luma >= 0.25, contrast
-  up to x1.35. The brightness condition matters: a dark scene also has low std, and contrast
+  up to x1.35, **pivoting around the scene's own brightness** (not mid-grey; found on martini scene 14:
+  a mid-grey pivot darkened a dusk scene 0.27 -> 0.21; with the scene-mean pivot it stays 0.28 and contrast is +23 %).
+  The brightness condition matters: a dark scene also has low std, and contrast
   pivoting at mid-grey crushed it (first attempt: brightness went *down*).
 * Calibrated on 70 random clips: median mean luma 0.27, 5 % below 0.09 (night), median std 0.14,
   flattest 0.045. `plan` prints `grade gX cY` per scene so the effect is visible before encoding.
@@ -152,8 +154,9 @@ the YUV frames (no colour-space conversion). Not `eq`: its gamma treats studio-r
   turned-down game. **Light ducking** (sidechain compressor, ratio 2.5) dips music when
   the game gets loud. If music is too quiet/loud, change `music_offset_db`;
   if ducking is too strong/weak change `duck_threshold` / `duck_ratio`.
+* Credits in the description are grouped by source (each licence footer follows its own tracks).
 * Whole mix is then loudness-normalised to **-16 LUFS** (`final_lufs`) with a linear gain
-  (balance untouched), then a limiter at -2 dBFS so AAC encoding stays below 0 dBFS (without it
+  (balance untouched), then a limiter (`limiter = 0.72`, ~-2.9 dBFS sample peak; AAC adds ~1.5 dB) so AAC encoding stays below 0 dBFS (without it
   the hype music measured +1.1 dBFS true peak). Without this the video was -26 LUFS, ~10 dB
   quieter than the raw clips, and YouTube does not boost quiet uploads.
 * **Music mood: hype**, not chill (feedback round 1: first set was too chill). Active set is

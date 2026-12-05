@@ -233,7 +233,7 @@ def scene_stats(sc, cache):
 
 def grade_params(cfg, mean, std):
     """Per-scene grade: lift dark scenes, add contrast to flat ones, boost saturation.
-    Returns (gamma, contrast, saturation) or None."""
+    Returns (gamma, contrast, saturation, pivot) or None."""
     G = cfg["grade"]
     if not G["enabled"]:
         return None
@@ -243,22 +243,24 @@ def grade_params(cfg, mean, std):
     contrast = 1.0
     if std < G["flat_std"] and mean >= G["flat_min_luma"]:   # fog = flat but bright; dark != flat
         contrast = min(G["contrast_max"], (G["flat_std"] / max(std, 0.02)) ** 0.6)
-    return round(gamma, 2), round(contrast, 2), G["saturation"]
+    pivot = round(min(0.5, max(mean, 0.05) ** (1 / gamma)), 3)   # brightness after the lift: contrast pivots here
+    return round(gamma, 2), round(contrast, 2), G["saturation"], pivot
 
 
 def grade_vf(g):
     """Range-aware YUV grade via lutyuv (eq would lift black to gray).
-    y' = 16 + 219 * (((x^(1/g) - b)/(1-b) - 0.5) * c + 0.5), b = 0.07*(g-1), x = (y-16)/219; uv scaled by sat."""
+    y' = 16 + 219 * (((x^(1/g) - b)/(1-b) - p) * c + p), p = scene brightness, b = 0.07*(g-1), x = (y-16)/219;
+    uv scaled by sat."""
     if not g:
         return None
-    gamma, contrast, sat = g
+    gamma, contrast, sat, pivot = g
     b = round(0.07 * (gamma - 1), 4)          # black point rises with the lift so deep shadows stay deep
-    y = (f"clip(16+219*(((pow(max((val-16)/219\\,0)\\,{1 / gamma:.4f})-{b})/{1 - b}-0.5)*{contrast}+0.5)\\,16\\,235)")
+    y = (f"clip(16+219*(((pow(max((val-16)/219\\,0)\\,{1 / gamma:.4f})-{b})/{1 - b}-{pivot})*{contrast}+{pivot})\\,16\\,235)")
     c = f"clip(128+(val-128)*{sat}\\,16\\,240)"
     return f"lutyuv=y='{y}':u='{c}':v='{c}'"
 
 
-GRADE_REV = 4   # bump when the grade changes (drops cached segments)
+GRADE_REV = 5   # bump when the grade changes (drops cached segments)
 
 
 def sharpen_vf(cfg, g):
@@ -832,21 +834,25 @@ def build_description(cfg, name, psc, chapters, team, used, credits, t_outro=Non
         tail += ["", "Game versions in this video: " + ", ".join(vs)]
     if team:
         tail += ["", "Played with: " + ", ".join(team)]
-    lines_, foots = [], []
+    groups = {}                      # credits grouped by license footer
     for u in used:
         c = credits.get(u.name)
         if not c:
             continue
         line = c if isinstance(c, str) else c["line"]
-        if line and line not in lines_:
-            lines_.append(line)
-        if isinstance(c, dict):
-            foots += [f for f in c.get("footer", []) if f not in foots]
-    if lines_:
+        foot = tuple(c.get("footer", [])) if isinstance(c, dict) else ()
+        g = groups.setdefault(foot, [])
+        if line and line not in g:
+            g.append(line)
+    if groups:
         tail += ["", "Music:"]
-        for ln_ in lines_:
-            tail += [ln_] + ([""] if "\n" in ln_ else [])
-        tail += foots
+        for foot, lines_ in groups.items():
+            for ln_ in lines_:
+                tail += [ln_] + ([""] if "\n" in ln_ else [])
+            if foot:
+                tail += list(foot) + [""]
+        while tail and tail[-1] == "":
+            tail.pop()
 
     def chap(gran):
         out, last, vers = [], None, []
@@ -987,7 +993,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         j, _ = json.JSONDecoder().raw_decode(m.stderr[m.stderr.rindex("{"):])
         ln = (f"loudnorm=I={tgt}:TP=-2.0:LRA=20:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
               f"measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:"
-              f"offset={j['target_offset']}:linear=true,aresample=48000,alimiter=limit=0.8:level=disabled")
+              f"offset={j['target_offset']}:linear=true,aresample=48000,alimiter=limit={A['limiter']}:level=disabled")
         print(f"  mix loudness {j['input_i']} LUFS -> {tgt} LUFS", flush=True)
         tmp = mp4.with_suffix(".part.mp4")
         run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", mixf,
