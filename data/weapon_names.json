@@ -1,5 +1,6 @@
 {
- "_note": "Optional display-name overrides for the intro. Key = directory name. Default is the directory name uppercased.",
- "c&k": "C&K",
- "p100 day": "P100 DAY"
+  "_note": "Optional display-name overrides for the intro. Key = directory name. Default is the directory name uppercased.",
+  "c&k": "C&K",
+  "p100 day": "P100 DAY",
+  "centenial": "CENTENNIAL"
 }
