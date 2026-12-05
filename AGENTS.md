@@ -97,6 +97,11 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
 ## Publishing
 See `docs/publishing.md` (options researched; nothing automated; ask before anything that talks to YouTube).
 
+## Code comments
+* Comment sparingly and briefly: one short line that says why, not what. A clearer name beats a comment.
+* Docstrings are one line. Only command line entry points keep a short usage block.
+* No banner or decoration lines, and no decision history in code; that belongs in `docs/decisions.md`.
+
 ## Commits and secrets
 * Conventional commits: `type(scope): subject` with type one of feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
 * 50/72 rule: subject at most 50 characters, imperative, lowercase after the colon, no period. Blank line, then a body wrapped at 72.
