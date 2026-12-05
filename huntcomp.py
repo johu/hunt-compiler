@@ -9,7 +9,7 @@
 
 Sources are never modified; settings live in config.toml.
 """
-import argparse, bisect, math, datetime as dt, hashlib, json, os, random, re, subprocess, sys, tomllib
+import argparse, bisect, copy, math, datetime as dt, hashlib, json, os, random, re, subprocess, sys, tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -128,6 +128,10 @@ class Scene:
     version: str = ""
     overlaps: list = field(default_factory=list)  # human readable
     grade: tuple = None                           # (gamma, contrast, saturation) or None
+    number: int = 0                               # stable number in the full plan
+    sid: str = ""                                 # stable id = id of the scene's first clip
+    excluded: bool = False
+    tags: list = field(default_factory=list)
     new_game: bool = True                         # False: same match as previous scene
 
 
@@ -135,6 +139,43 @@ def hunt_version(day, versions):
     dates = [v["date"] for v in versions]
     i = bisect.bisect_right(dates, day.isoformat()) - 1
     return versions[i]["version"] if i >= 0 else ""
+
+
+CLIPID = re.compile(r"\d{4}\.\d\d\.\d\d - \d\d\.\d\d\.\d\d\.\d+")
+
+
+def clip_id(path):
+    m = CLIPID.search(Path(path).name)
+    return m.group(0) if m else Path(path).stem
+
+
+def curation_path(name):
+    return ROOT / "data/curation" / f"{name}.json"
+
+
+def load_curation(name):
+    p = curation_path(name)
+    cur = json.loads(p.read_text()) if p.exists() else {}
+    cur.setdefault("exclude", {})     # scene id -> note
+    cur.setdefault("tags", {})        # tag -> {scene id -> note}
+    return cur
+
+
+def save_curation(name, cur):
+    p = curation_path(name)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(cur, indent=1, ensure_ascii=False, sort_keys=True))
+
+
+def mark_games(scenes, cfg):
+    """A scene within same_game_gap_min of the previous one is the same game."""
+    gap_max = cfg["transition"]["same_game_gap_min"] * 60
+    for i, sc in enumerate(scenes):
+        if i == 0:
+            sc.new_game = True
+            continue
+        lc = scenes[i - 1].segs[-1][0]
+        sc.new_game = (sc.start - (lc.ts + dt.timedelta(seconds=lc.dur))).total_seconds() > gap_max
 
 
 def build_scenes(clips, cfg, cache, versions):
@@ -185,11 +226,10 @@ def build_scenes(clips, cfg, cache, versions):
         first = sc.segs[0][0]
         sc.start = first.ts
         sc.version = hunt_version(first.ts.date(), versions)
-    gap_max = cfg["transition"]["same_game_gap_min"] * 60
-    for prev, sc in zip(scenes, scenes[1:]):
-        lc = prev.segs[-1][0]
-        gap = (sc.start - (lc.ts + dt.timedelta(seconds=lc.dur))).total_seconds()
-        sc.new_game = gap > gap_max
+    mark_games(scenes, cfg)
+    for i, sc in enumerate(scenes, 1):
+        sc.number = i
+        sc.sid = clip_id(sc.segs[0][0].path)
     return scenes
 
 
@@ -214,12 +254,12 @@ def frame_stats(path, t):
     if len(r.stdout) != 160 * 90:
         return None
     g = np.frombuffer(r.stdout, dtype=np.uint8).astype(np.float32) / 255
-    return float(g.mean()), float(g.std())
+    return float(g.mean()), float(g.std()), float(np.percentile(g, 95))
 
 
 def scene_stats(sc, cache):
-    L = cache.setdefault("luma", {})
-    ms, ss = [], []
+    L = cache.setdefault("luma2", {})        # (mean, std, p95); old "luma" cache had no p95
+    ms, ss, ps = [], [], []
     for clip, t0, t1 in sc.segs:
         for fr in (0.15, 0.4, 0.65, 0.9):
             t = t0 + (t1 - t0) * fr
@@ -227,11 +267,11 @@ def scene_stats(sc, cache):
             if key not in L:
                 L[key] = frame_stats(clip.path, t)
             if L[key]:
-                ms.append(L[key][0]); ss.append(L[key][1])
-    return (float(np.mean(ms)), float(np.mean(ss))) if ms else (0.3, 0.15)
+                ms.append(L[key][0]); ss.append(L[key][1]); ps.append(L[key][2])
+    return (float(np.mean(ms)), float(np.mean(ss)), float(np.mean(ps))) if ms else (0.3, 0.15, 0.8)
 
 
-def grade_params(cfg, mean, std):
+def grade_params(cfg, mean, std, p95=0.0):
     """Per-scene grade: lift dark scenes, add contrast to flat ones, boost saturation.
     Returns (gamma, contrast, saturation, pivot) or None."""
     G = cfg["grade"]
@@ -240,6 +280,9 @@ def grade_params(cfg, mean, std):
     gamma = 1.0
     if mean < G["target_luma"]:
         gamma = min(G["gamma_max"], math.log(max(mean, 0.02)) / math.log(G["target_luma"]))
+        # sunny sky: skip the lift, it would blow out
+        hl = min(1.0, max(0.0, (G["highlight_ref"] - p95) / (G["highlight_ref"] - G["highlight_lo"])))
+        gamma = 1 + (gamma - 1) * hl
     contrast = 1.0
     if std < G["flat_std"] and mean >= G["flat_min_luma"]:   # fog = flat but bright; dark != flat
         contrast = min(G["contrast_max"], (G["flat_std"] / max(std, 0.02)) ** 0.6)
@@ -260,7 +303,7 @@ def grade_vf(g):
     return f"lutyuv=y='{y}':u='{c}':v='{c}'"
 
 
-GRADE_REV = 5   # bump when the grade changes (drops cached segments)
+GRADE_REV = 6   # bump when the grade changes (drops cached segments)
 
 
 def sharpen_vf(cfg, g):
@@ -385,7 +428,7 @@ def render_card(cfg, png, out, dur, fade_in, fade_out):
     tmp.rename(out)
 
 
-def render_scene(cfg, sc, out):
+def render_scene(cfg, sc, out, label=None):
     if out.exists():
         return
     v, f = cfg["video"], cfg["transition"]["fade_s"]
@@ -408,7 +451,14 @@ def render_scene(cfg, sc, out):
         labels += f"[v{i}][a{i}]"
     T = sc.dur
     parts.append(f"{labels}concat=n={len(sc.segs)}:v=1:a=1[vc][ac]")
-    parts.append(f"[vc]fade=t=in:st=0:d={f},fade=t=out:st={T - f:.4f}:d={f}[vo]")
+    vin = "vc"
+    if label:      # debug: #NNN badge in the top-right corner
+        fs = max(24, int(H * 0.075))
+        parts.append(f"[vc]drawtext=fontfile={ROOT / cfg['text']['font']}:text='{label}':fontsize={fs}:"
+                     f"fontcolor=white:box=1:boxcolor=black@0.55:boxborderw={fs // 5}:"
+                     f"x=w-tw-{int(H * 0.04)}:y={int(H * 0.04)}[vl]")
+        vin = "vl"
+    parts.append(f"[{vin}]fade=t=in:st=0:d={f},fade=t=out:st={T - f:.4f}:d={f}[vo]")
     parts.append(f"[ac]afade=t=in:st=0:d={f},afade=t=out:st={T - f:.4f}:d={f}[ao]")
     tmp = out.with_suffix(".part.mkv")
     run(["ffmpeg", "-y", "-v", "error", *args, "-filter_complex", ";".join(parts),
@@ -542,6 +592,110 @@ def make_thumbnail(cfg, name, pi, nparts, psc, out_jpg, work):
     return clip, t
 
 
+def debug_cfg(cfg):
+    """Cheap settings for the review video: 720p30, no sharpening, short fades."""
+    d = copy.deepcopy(cfg)
+    d["video"].update(width=1280, height=720, fps=30, nvenc_preset="p1", cq=30, maxrate="6M", bufsize="12M")
+    d["grade"]["sharpen"] = 0
+    d["transition"]["fade_s"] = 0.4
+    for k in ("intro_size", "outro_size", "date_size", "version_size"):
+        d["text"][k] = int(d["text"][k] * 0.5)
+    return d
+
+
+def scene_status(sc):
+    bits = (["EXCLUDED"] if sc.excluded else []) + [t.upper() for t in sc.tags]
+    return "  \u00b7  ".join(bits)
+
+
+def build_debug(cfg, name, all_scenes, work, out_root):
+    """Review video of every scene: numbered card, #NNN badge, and a tsv index."""
+    d = debug_cfg(cfg)
+    seg = work / "debug_seg"
+    seg.mkdir(parents=True, exist_ok=True)
+    seq, rows, t = [], [], 0.0
+    for n, sc in enumerate(all_scenes, 1):
+        status = scene_status(sc)
+        lines = [(f"SCENE {sc.number:03d}", "date_size", "date_tracking", "#FFFFFF"),
+                 (f"{sc.start:%d %b %Y  \u00b7  %H:%M:%S}".upper() + (f"  \u00b7  UPDATE {sc.version}" if sc.version else ""),
+                  "version_size", "version_tracking", d["text"]["version_color"])]
+        if status:
+            lines.append((status, "version_size", "version_tracking", "#FF6B6B" if sc.excluded else "#7CE38B"))
+        png = seg / f"card_{h8(lines, d['text'])}.png"
+        if not png.exists():
+            make_card(d, png, lines)
+        cdur, ctf = 2.0, 0.3
+        cmkv = png.with_suffix(f".{h8(cdur, ctf, d['video'])}.mkv")
+        render_card(d, png, cmkv, cdur, ctf, ctf)
+        smkv = seg / f"scene_{h8(scene_key(d, sc), sc.number)}.mkv"
+        print(f"[debug {n}/{len(all_scenes)}] #{sc.number:03d} {sc.start:%Y-%m-%d %H:%M} ({sc.dur:.1f}s)", flush=True)
+        render_scene(d, sc, smkv, label=f"#{sc.number:03d}")
+        rows.append((sc, t, status))
+        seq += [cmkv, smkv]
+        t += vdur(cmkv) + vdur(smkv)
+    out_dir = out_root / name / "_debug"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    mp4 = out_dir / f"{name} - debug.mp4"
+    lst = work / "debug_concat.txt"
+    lst.write_text("".join(f"file '{f}'\n" for f in seq))
+    tmp = mp4.with_suffix(".part.mp4")
+    run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy",
+         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", "-f", "mp4", tmp])
+    tmp.rename(mp4)
+    tsv = out_dir / f"{name} - scenes.tsv"
+    with open(tsv, "w") as f:
+        f.write("number\tid\tvideo_time\tdate_time\tduration_s\tversion\tgrade\tstatus\tclips\n")
+        for sc, t0, status in rows:
+            f.write(f"{sc.number}\t{sc.sid}\t{fmt_t(t0)}\t{sc.start:%Y-%m-%d %H:%M:%S}\t{sc.dur:.1f}\t{sc.version}\t"
+                    f"{'g%s c%s' % (sc.grade[0], sc.grade[1]) if sc.grade else ''}\t{status}\t"
+                    f"{'; '.join(c.path.name for c, _, _ in sc.segs)}\n")
+    print(f"debug video: {mp4}  ({fmt_t(t)}, {mp4.stat().st_size / 1e6:.0f} MB)\nindex: {tsv}")
+
+
+def curate(cmd, args, note, all_scenes, name):
+    """exclude, include, tag, untag, marks; numbers refer to the full plan."""
+    cur = load_curation(name)
+    by_num = {sc.number: sc for sc in all_scenes}
+    if cmd == "marks":
+        print(f"{name}: excluded {len(cur['exclude'])}, tags: "
+              + (", ".join(f"{t} ({len(v)})" for t, v in cur["tags"].items()) or "none"))
+        for sc in all_scenes:
+            st = scene_status(sc)
+            if st:
+                note_ = cur["exclude"].get(sc.sid) or next((v[sc.sid] for v in cur["tags"].values() if sc.sid in v), "")
+                print(f"  #{sc.number:03d} {sc.start:%Y-%m-%d %H:%M:%S}  {st}  {note_}")
+        return
+    tag = None
+    if cmd in ("tag", "untag"):
+        if not args:
+            sys.exit(f"usage: {cmd} <tagname> <scene numbers...>")
+        tag, args = args[0].lower(), args[1:]
+    try:
+        nums = [int(x) for x in args]
+    except ValueError:
+        sys.exit("scene numbers must be integers (see `plan` or the debug video)")
+    if not nums:
+        sys.exit("no scene numbers given")
+    bad = [n for n in nums if n not in by_num]
+    if bad:
+        sys.exit(f"unknown scene number(s) {bad}; valid: 1..{len(all_scenes)}")
+    for n in nums:
+        sc = by_num[n]
+        if cmd == "exclude":
+            cur["exclude"][sc.sid] = note
+        elif cmd == "include":
+            cur["exclude"].pop(sc.sid, None)
+        elif cmd == "tag":
+            cur["tags"].setdefault(tag, {})[sc.sid] = note
+        elif cmd == "untag":
+            cur["tags"].get(tag, {}).pop(sc.sid, None)
+            if tag in cur["tags"] and not cur["tags"][tag]:
+                del cur["tags"][tag]
+        print(f"  {cmd} #{n:03d} {sc.start:%Y-%m-%d %H:%M:%S} ({sc.sid})")
+    save_curation(name, cur)
+    print(f"saved {curation_path(name)}")
+
+
 def clean_work(cfg, name, parts, scenes, work, go):
     """Delete cached segments the current settings no longer reference, plus mix files."""
     seg_dir = work / "seg"
@@ -603,7 +757,9 @@ def split_parts(scenes, cfg):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dir")
-    ap.add_argument("stage", choices=["plan", "segments", "mix", "thumb", "clean-work", "all"])
+    ap.add_argument("stage", choices=["plan", "segments", "mix", "thumb", "clean-work", "debug", "exclude", "include", "tag", "untag", "marks", "all"])
+    ap.add_argument("args", nargs="*", help="exclude/include: scene numbers; tag/untag: tagname then scene numbers")
+    ap.add_argument("--note", default="", help="note stored with exclude/tag")
     ap.add_argument("--no-music", action="store_true", help="mix with original game gain, no music")
     ap.add_argument("--music-dir", help="override [paths].music_dir")
     ap.add_argument("--out", help="override [paths].output_root")
@@ -636,26 +792,42 @@ def main():
     clips = load_clips(src, cache)
     if not clips:
         sys.exit("no clips")
-    scenes = build_scenes(clips, cfg, cache, versions)
+    all_scenes = build_scenes(clips, cfg, cache, versions)       # FULL plan: stable numbers
+    cur = load_curation(name)
+    for sc in all_scenes:
+        sc.excluded = sc.sid in cur["exclude"]
+        sc.tags = sorted(t for t, v in cur["tags"].items() if sc.sid in v)
+    cpath.write_text(json.dumps(cache))
+    if a.stage in ("exclude", "include", "tag", "untag", "marks"):
+        curate(a.stage, a.args, a.note, all_scenes, name)
+        return
+    scenes = [sc for sc in all_scenes if not sc.excluded]         # what gets built
+    mark_games(scenes, cfg)                                        # same-game logic among the kept scenes
     if a.limit:
         scenes = scenes[:a.limit]
-    cpath.write_text(json.dumps(cache))
     parts = split_parts(scenes, cfg)
 
-    for sc in scenes:
+    for sc in all_scenes:
         sc.grade = grade_params(cfg, *scene_stats(sc, cache))
     cpath.write_text(json.dumps(cache))
-    ndrop = len(clips) - sum(len(s.segs) for s in scenes)
-    print(f"{name}: {len(clips)} clips -> {len(scenes)} scenes, {len(parts)} part(s)"
+    ndrop = len(clips) - sum(len(s.segs) for s in all_scenes)
+    nex = len(all_scenes) - len([sc for sc in all_scenes if not sc.excluded])
+    print(f"{name}: {len(clips)} clips -> {len(all_scenes)} scenes"
+          f"{f', {nex} excluded' if nex else ''}, {len(parts)} part(s)"
           f"{f' ({ndrop} fully-contained dropped)' if ndrop else ''}")
-    for i, sc in enumerate(scenes, 1):
-        tag = (f"  scene {i:3d} {sc.start:%Y-%m-%d %H:%M:%S}  v{sc.version:<6} {sc.dur:6.1f}s  "
-               f"{len(sc.segs)} clip(s)  {'NEW GAME' if sc.new_game else 'same game'}"
-               + (f"  grade g{sc.grade[0]} c{sc.grade[1]}" if sc.grade else ""))
+    for sc in all_scenes:
+        flag = "  [EXCLUDED]" if sc.excluded else ("  NEW GAME" if sc.new_game else "  same game")
+        tag = (f"  #{sc.number:03d} {sc.start:%Y-%m-%d %H:%M:%S}  v{sc.version:<6} {sc.dur:6.1f}s  "
+               f"{len(sc.segs)} clip(s){flag}"
+               + (f"  grade g{sc.grade[0]} c{sc.grade[1]}" if sc.grade else "")
+               + (f"  tags: {','.join(sc.tags)}" if sc.tags else ""))
         print(tag)
         for o in sc.overlaps:
             print("       ", o)
     if a.stage == "plan":
+        return
+    if a.stage == "debug":
+        build_debug(cfg, name, all_scenes, work, P(cfg["paths"]["output_root"]))
         return
     if a.stage == "clean-work":
         clean_work(cfg, name, parts, scenes, work, a.go)
@@ -702,7 +874,7 @@ def main():
             print(f"thumbnail -> {jpg} (frame from {clip.path.name} @ {t:.1f}s)")
 
     if a.stage in ("mix", "all"):
-        mix_parts(cfg, name, parts, work, seg_dir, a.no_music, cache, cpath, clips, a.only)
+        mix_parts(cfg, name, parts, work, seg_dir, a.no_music, cache, cpath, clips, a.only, all_scenes)
 
 
 def song_display(credit, track):
@@ -715,9 +887,9 @@ def song_display(credit, track):
     return sname.replace(" - ", " \u00b7 ", 1)
 
 
-def load_teammates(part_first, part_last, order="alphabetical"):
+def load_teammates(dates, order="alphabetical"):
     """Names from data/teammates.json, each with an optional from/to period.
-    Listed when the period overlaps the part's clip dates; no period = always."""
+    Listed when a scene date of the video falls inside the period; no period = always."""
     p = ROOT / "data/teammates.json"
     if not p.exists():
         return []
@@ -725,7 +897,7 @@ def load_teammates(part_first, part_last, order="alphabetical"):
     for t in json.loads(p.read_text()).get("teammates", []):
         lo = dt.date.fromisoformat(t["from"]) if t.get("from") else dt.date.min
         hi = dt.date.fromisoformat(t["to"]) if t.get("to") else dt.date.max
-        if lo <= part_last and hi >= part_first and t["name"] not in out:
+        if any(lo <= d <= hi for d in dates) and t["name"] not in out:
             out.append(t["name"])
     return sorted(out, key=str.casefold) if order == "alphabetical" else out
 
@@ -881,7 +1053,7 @@ def build_description(cfg, name, psc, chapters, team, used, credits, t_outro=Non
     return text, "month"
 
 
-def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, only=None):
+def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, only=None, all_scenes=None):
     A, F, CARD, tf = cfg["audio"], cfg["transition"]["fade_s"], cfg["transition"]["card_s"], cfg["transition"]["card_text_fade_s"]
     out_root = P(cfg["paths"]["output_root"]) / name
     out_root.mkdir(parents=True, exist_ok=True)
@@ -917,7 +1089,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
             t += vdur(card) + vdur(scene)
         t_outro = t        # outro cards start here (chapter 'Outro')
         O = cfg["outro"]
-        team = load_teammates(psc[0].start.date(), psc[-1].start.date(), O["teammates_sort"])
+        team = load_teammates([sc.start.date() for sc in psc], O["teammates_sort"])
         if team:
             tcd = songs_card_s(cfg, len(team))
             tpng = seg_dir / f"team_{h8(team, cfg['text'], O['teammates_header'])}.png"
@@ -1017,6 +1189,8 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
             "sources": [str(c.path) for sc in psc for c, _, _ in sc.segs],
             "dropped": [str(c.path) for sc in psc for c, _ in sc.members
                         if c.path not in {x[0].path for x in sc.segs}],   # fully overlapped, content is in the video
+            "scene_clips": {sc.sid: [str(c.path) for c, _ in sc.members] for sc in (all_scenes or [])},
+            "excluded": [str(c.path) for sc in (all_scenes or []) if sc.excluded for c, _ in sc.members],
             "music": [u.name for u in used], "uploaded": prev.get("uploaded", False)}
         manifest_p.write_text(json.dumps(manifest, indent=1))
         print(f"  -> {mp4}")

@@ -76,7 +76,20 @@ def gather(cfg, d, check=youtube_check):
             probs.append(f"{k}: never uploaded")
         elif not (m.get("verified") and m.get("uploaded")):
             probs.append(f"{k}: not verified (run upload.py verify)")
-    known = {Path(x) for _, m in entries for x in m.get("sources", []) + m.get("dropped", [])}
+    known = {Path(x) for _, m in entries for x in m.get("sources", []) + m.get("dropped", []) + m.get("excluded", [])}
+    # tagged clips are protected, never moved or deleted
+    cur_p = ROOT / "data/curation" / f"{d}.json"
+    tags = json.loads(cur_p.read_text()).get("tags", {}) if cur_p.exists() else {}
+    tagged_ids = {sid for v in tags.values() for sid in v}
+    scene_clips = {}
+    for _, m in entries:
+        scene_clips.update(m.get("scene_clips", {}))
+    protected = set()
+    for sid in tagged_ids:
+        if sid not in scene_clips:
+            probs.append(f"scene {sid} is tagged for a theme but the manifest has no clip list for it "
+                         "(rebuild the directory once, or untag it) - refusing")
+        protected |= {Path(x) for x in scene_clips.get(sid, [])}
     src_dir = clips_root / d
     on_disk = set(src_dir.glob("*.mp4")) if src_dir.exists() else set()
     unknown = sorted(on_disk - known)
@@ -84,12 +97,13 @@ def gather(cfg, d, check=youtube_check):
         probs.append(f"{len(unknown)} clip(s) in {src_dir} are not in the manifest, e.g. {unknown[0].name} "
                      "(new clips or an unprocessed directory) - refusing")
     missing = sorted(p for p in known if not p.exists())
-    sources = sorted(p for p in known if p.exists())
+    sources = sorted(p for p in known if p.exists() and p not in protected)
+    kept = sorted(p for p in protected if p.exists())
     comps = [out_root / k for k, _ in entries if (out_root / k).exists()]
     work = P(cfg["paths"]["work_root"]) / d
     if not probs and check:
         probs += check(entries)
-    info = dict(dir=d, entries=entries, sources=sources, missing=missing, comps=comps, work=work,
+    info = dict(dir=d, entries=entries, sources=sources, kept=kept, missing=missing, comps=comps, work=work,
                 src_dir=src_dir, bytes_sources=sum(p.stat().st_size for p in sources),
                 bytes_comps=sum(p.stat().st_size for p in comps),
                 bytes_work=du(work) if work.exists() else 0)
@@ -101,6 +115,8 @@ def show(info, probs, cfg):
     print(f"{d}: {len(info['sources'])} source clips ({human(info['bytes_sources'])}), "
           f"{len(info['comps'])} compilation(s) ({human(info['bytes_comps'])}), "
           f"work files {human(info['bytes_work'])}")
+    if info["kept"]:
+        print(f"  KEPT (tagged for a themed compilation, never touched): {len(info['kept'])} clip(s)")
     if info["missing"]:
         print(f"  note: {len(info['missing'])} manifest source(s) already gone")
     total = info["bytes_sources"] + info["bytes_comps"] + info["bytes_work"]
@@ -157,7 +173,7 @@ def cmd_stage(cfg, d, confirm, go, check=youtube_check):
     freed_work = info["bytes_work"]
     if info["work"].exists():
         shutil.rmtree(info["work"])
-    if info["src_dir"].exists() and not any(info["src_dir"].iterdir()):
+    if info["src_dir"].exists() and not any(info["src_dir"].iterdir()):   # only if nothing (e.g. kept clips) is left
         info["src_dir"].rmdir()
     print(f"\nstaged: moved {len(moved['sources'])} clips + {len(moved['compilations'])} compilation(s) to {hold}")
     print(f"deleted work files: {human(freed_work)} freed now")

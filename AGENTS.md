@@ -50,6 +50,10 @@ separate files next to the normal output and does not touch `manifest.json`.
 
 Quick test of a big directory: `huntcomp DIR all --limit 5 --out /tmp/hc_test`.
 
+## Curation workflow (see `docs/curation.md`)
+For each directory: `plan` -> `debug` (numbered review video) -> user names scenes -> `exclude`/`tag` -> build.
+Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged clips are protected from cleanup.
+
 ## Verification checklist (do before reporting a result)
 
 * Duration of mp4 == intro + sum(cards + scenes) (the `mix` stage prints it).

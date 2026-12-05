@@ -100,6 +100,21 @@ After a video is live and approved: **delete everything** (sources + compilation
 **30-day hold** in `~/videos/_pending_delete/`. Two steps (`stage` moves, `purge` deletes), live YouTube check
 required, manifest-exact file lists, typed confirmation. YouTube is then the only copy (re-encoded) - accepted by the user.
 
+## Curation, debug video, tags (feedback round 7; `docs/curation.md`)
+Blocklist by stable scene id with numbers from the full plan (`exclude/include/tag/untag/marks`), a fast numbered
+**debug video** of all scenes (card + corner badge + index tsv), and **theme tags** (wallbang, funny...) that
+also protect clips from cleanup. Themed compilations are designed but not built.
+
+## Music pool and teammates (feedback round 7)
+* Music = **only the tracks the user downloaded** (`music/ncs/`, imported with `import_music.py`; the user adds more
+  later). Incompetech and the chill set are parked in `music/_incompetech`, `music/_chill` (folders starting with `_`
+  are ignored).
+* Teammates are listed when **at least one scene of the video** falls inside their period (previously: any overlap with
+  the video's whole date range, which wrongly listed people on long multi-year videos like martini). Roster now only
+  lists <names> for 2023-10-14..2023-11-18 (cyclone); other periods are empty until the user provides them.
+* Daytime brightness: the shadow lift now fades out with bright highlights (p95 luma 0.60 -> 0.85, sunny sky = no lift)
+  and the target is 0.28. Martini daytime scene: +13 % -> +3 % brighter than the raw clip.
+
 ## Description size (YouTube limit 5000 bytes)
 Chapters + credits can exceed it on big directories. Therefore: (1) at most `music_max_unique` = 12
 different songs per video (a seeded subset that is cycled), which bounds the credit block; (2) chapters
