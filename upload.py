@@ -273,6 +273,15 @@ def cmd_update_description(cfg, only, go):
         print(f"  description updated (title kept: {sn['title']!r})")
 
 
+def parse_duration(iso):
+    """ISO 8601 duration in seconds; YouTube reports 'P0D' while processing, which gives 0."""
+    import re
+    mm = re.match(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$", iso or "")
+    if not mm:
+        return 0
+    return int(mm[1] or 0) * 3600 + int(mm[2] or 0) * 60 + int(mm[3] or 0)
+
+
 def cmd_verify(cfg):
     out_root = P(cfg["paths"]["output_root"])
     mp = out_root / "manifest.json"
@@ -289,10 +298,9 @@ def cmd_verify(cfg):
         k = rev[it["id"]]
         m = manifest[k]
         pd, st = it.get("processingDetails", {}), it["status"]
-        mm = re.match(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", it["contentDetails"]["duration"])
-        dur = int(mm[1] or 0) * 3600 + int(mm[2] or 0) * 60 + int(mm[3] or 0)
+        dur = parse_duration(it["contentDetails"]["duration"])      # 0 while YouTube is still processing
         ok = (pd.get("processingStatus") == "succeeded" and st.get("uploadStatus") == "processed"
-              and abs(dur - (m.get("duration_s") or dur)) <= 3)
+              and dur > 0 and abs(dur - (m.get("duration_s") or dur)) <= 3)
         print(f"{k}: processing={pd.get('processingStatus')} upload={st.get('uploadStatus')} "
               f"privacy={st.get('privacyStatus')} publishAt={st.get('publishAt')} "
               f"duration {dur}s (expected {m.get('duration_s')}s) -> {'VERIFIED' if ok else 'not yet'}")

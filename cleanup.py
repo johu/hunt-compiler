@@ -51,13 +51,12 @@ def youtube_check(entries):
             probs.append(f"{key}: video {m['youtube_id']} not found on YouTube")
             continue
         st, pd = v["status"], v.get("processingDetails", {})
-        mm = re.match(r"PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", v["contentDetails"]["duration"])
-        dur = int(mm[1] or 0) * 3600 + int(mm[2] or 0) * 60 + int(mm[3] or 0)
+        dur = up.parse_duration(v["contentDetails"]["duration"])
         if st.get("privacyStatus") != "public":
             probs.append(f"{key}: not public yet (privacy={st.get('privacyStatus')}, publishAt={st.get('publishAt')})")
         if pd.get("processingStatus") != "succeeded" or st.get("uploadStatus") != "processed":
             probs.append(f"{key}: not fully processed")
-        if abs(dur - (m.get("duration_s") or dur)) > 3:
+        if dur == 0 or abs(dur - (m.get("duration_s") or dur)) > 3:
             probs.append(f"{key}: duration {dur}s on YouTube vs {m.get('duration_s')}s local")
     return probs
 
