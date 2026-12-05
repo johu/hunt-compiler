@@ -28,10 +28,10 @@ Why not "keep compilations": they are ~87 % of the source size (cyclone 658 MB v
 * `--go` AND `--confirm <dir name>` both required; `purge` needs `--go`, only touches the holding folder, only after expiry
 * `cleanup.py` is never run by an agent without the user's explicit go-ahead per directory (see AGENTS.md)
 
-## Prestige 100 clips
+## Keep sets
 
-Before a directory is staged, clips dated 2021-08-15 (the day Prestige 100 was reached) are copied into
-`p100 day`, because the sources are deleted. See `AGENTS.md`.
+Before a directory is staged, clips dated 2021-08-15 to 2021-08-22 and clips tagged `progress` are copied into
+`progress` (the P100 day also into `p100 day`), because the sources are deleted. See `AGENTS.md`.
 
 ## Tested
 Sandbox lifecycle test (fake files): refusals (not public, unknown clip, wrong confirm), dry run moves nothing,

@@ -73,11 +73,12 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
 ## Rules / gotchas
 
 * **Never** modify, move or delete anything under `~/videos/hunt_clips`.
-* Exception: the `p100 day` directory holds the clips from the day Prestige 100 was reached (2021-08-15) for a
-  dedicated video later. When a weapon video is built, copy (`cp -n`, never move) every clip of that day from the
-  weapon directory into `p100 day` before the directory can be cleaned up, and tell the user. Copies keep the file
-  name; a clip already there is skipped. Cleanup of a weapon directory must not start until this is done. Checked:
-  cyclone, martini and centenial have no clips from that day.
+* Exception, keep sets: `p100 day` holds the clips of the day Prestige 100 was reached (2021-08-15) for a dedicated
+  video. `progress` holds the clips for the final progress video (see below). Both are copied into, never moved.
+  When a weapon video is built, before its directory can be cleaned up, copy (`cp -n`, same file name, existing
+  files skipped) into `progress` every clip dated 2021-08-15 to 2021-08-22 (P100 day plus 7 days; the P100 day
+  itself also goes into `p100 day`) and every clip the user tagged `progress`. Tell the user what was copied.
+  Cleanup of a weapon directory must not start before this is done. Done for cyclone, martini and centenial.
 * Do not invent music. Only tracks in `music/` (royalty-free; see `docs/music-sources.md`).
   `~/music` is copyrighted label music - do not use it.
 * Hunt versions come from the wiki-scraped table only. Clips newer than the last table
@@ -103,6 +104,15 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
 
 ## Publishing
 See `docs/publishing.md` (options researched; nothing automated; ask before anything that talks to YouTube).
+
+## Progress video (built last)
+A chronological road-to-Prestige-100 video across all weapons, ending with the P100 day. It is built after every
+weapon directory, because its clips come from all of them.
+* While curating each directory, ask the user which scenes belong in it (milestones, firsts, notable games) and
+  tag them `progress`; copy them into `progress` as above.
+* Budget: about 150 clips (24 GB) in `progress`, for a video of 10-15 minutes (about 36 clips of 25 s). Warn the
+  user when the pool passes the budget.
+* Chapters are per period (year, update) instead of per game. It needs more music tracks than a weapon video.
 
 ## Code comments
 * Comment sparingly and briefly: one short line that says why, not what. A clearer name beats a comment.
