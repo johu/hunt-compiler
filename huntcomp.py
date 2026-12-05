@@ -768,6 +768,7 @@ def music_bed(cfg, tracks, seed, need_s, target_lufs, work):
     mdir.mkdir(exist_ok=True)
     order = list(tracks)
     random.Random(seed).shuffle(order)
+    order = order[:A.get("music_max_unique", len(order))]   # keeps the credit block short
     files, total, i, starts = [], 0.0, 0, []
     while total < need_s + fade:
         t = order[i % len(order)]
@@ -784,6 +785,57 @@ def music_bed(cfg, tracks, seed, need_s, target_lufs, work):
     lst = work / f"music_{h8(seed)}.txt"
     lst.write_text("".join(f"file '{f}'\n" for f in files))
     return lst, starts
+
+
+def build_description(cfg, name, psc, chapters, team, used, credits):
+    """YouTube description; over 5000 bytes, chapters coarsen from game to day to month.
+    chapters = [(seconds, first Scene of a game)]; the first is at 0:00."""
+    limit = cfg["publish"]["description_max_bytes"]
+    head = [f"{weapon_display(name)} - Hunt: Showdown", ""]
+    vs = sorted({sc.version for sc in psc if sc.version}, key=lambda v: [int(x) for x in v.split(".")])
+    tail = []
+    if vs:
+        tail += ["", "Game versions in this video: " + ", ".join(vs)]
+    if team:
+        tail += ["", "Played with: " + ", ".join(team)]
+    lines_, foots = [], []
+    for u in used:
+        c = credits.get(u.name)
+        if not c:
+            continue
+        line = c if isinstance(c, str) else c["line"]
+        if line and line not in lines_:
+            lines_.append(line)
+        if isinstance(c, dict):
+            foots += [f for f in c.get("footer", []) if f not in foots]
+    if lines_:
+        tail += ["", "Music:"]
+        for ln_ in lines_:
+            tail += [ln_] + ([""] if "\n" in ln_ else [])
+        tail += foots
+
+    def chap(gran):
+        out, last, vers = [], None, []
+        for t, sc in chapters:
+            key = {"game": id(sc), "day": sc.start.date(), "month": (sc.start.year, sc.start.month)}[gran]
+            if key != last:
+                out.append([t, sc, []])
+                last = key
+            if sc.version and sc.version not in out[-1][2]:
+                out[-1][2].append(sc.version)
+        lines = []
+        for t, sc, v in out:
+            lab = short_date(sc.start) if gran != "month" else f"{MONTHS[sc.start.month - 1].title()} {sc.start.year}"
+            if v:
+                lab += f" \u00b7 Update {'/'.join(v)}"
+            lines.append(f"{fmt_t(t)} {lab}")
+        return lines
+
+    for gran in ("game", "day", "month"):
+        text = "\n".join(head + chap(gran) + tail) + "\n"
+        if len(text.encode()) <= limit:
+            return text, gran
+    return text, "month"
 
 
 def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, only=None):
@@ -807,7 +859,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         # sequence of files + chapters
         lines = intro_lines(cfg, name, pi, len(parts))
         intro = next(seg_dir.glob(f"intro_{pi:02d}_{h8(lines, cfg['text'], cfg['intro'])}.mkv"))
-        seq, chapters, t = [intro], [(0.0, "Intro")], vdur(intro)
+        seq, chapters, t = [intro], [], vdur(intro)
         for si, sc in enumerate(psc):
             show = sc.new_game or si == 0
             _, card, _, _, _ = card_spec(cfg, seg_dir, sc, show)
@@ -817,8 +869,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
                 if not f.exists():
                     sys.exit(f"missing segment {f.name} - run the 'segments' stage first")
             if show:   # one chapter per game
-                chapters.append((t, f"{short_date(sc.start)} \u00b7 Update {sc.version}" if sc.version
-                                 else short_date(sc.start)))
+                chapters.append((t, sc))
             seq += [card, scene]
             t += vdur(card) + vdur(scene)
         O = cfg["outro"]
@@ -869,7 +920,6 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         t += thanks_d
         # chapters need 0:00 first and >= 10 s each:
         # the first game's chapter starts at 0:00
-        chapters = [c for c in chapters if c[1] != "Intro"]
         if chapters:
             chapters[0] = (0.0, chapters[0][1])
         D = t
@@ -909,30 +959,10 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
              "-b:a", A["aac_bitrate"], "-t", f"{D:.3f}", "-movflags", "+faststart", "-f", "mp4", tmp])
         tmp.rename(mp4)
 
-        # description helper
-        desc = [f"{weapon_display(name)} - Hunt: Showdown highlights", ""]
-        desc += [f"{fmt_t(ct)} {label}" for ct, label in chapters]
-        vs = sorted({sc.version for sc in psc if sc.version})
-        if vs:
-            desc += ["", "Game versions in this video: " + ", ".join(vs)]
-        if team:
-            desc += ["", "Played with: " + ", ".join(team)]
-        lines_, foots = [], []
-        for u in used:
-            c = credits.get(u.name)
-            if not c:
-                continue
-            line = c if isinstance(c, str) else c["line"]
-            if line and line not in lines_:
-                lines_.append(line)
-            if isinstance(c, dict):
-                foots += [f for f in c.get("footer", []) if f not in foots]
-        if lines_:
-            desc += ["", "Music:"]
-            for ln_ in lines_:
-                desc += [ln_] + ([""] if "\n" in ln_ else [])
-            desc += foots
-        mp4.with_suffix(".description.txt").write_text("\n".join(desc) + "\n")
+        desc_text, gran = build_description(cfg, name, psc, chapters, team, used, credits)
+        if gran != "game":
+            print(f"  note: description too long for YouTube (5000 B) -> chapters per {gran}")
+        mp4.with_suffix(".description.txt").write_text(desc_text)
         if cfg["_suffix"]:      # A/B variant: do not track in the manifest
             print(f"  -> {mp4}")
             jpg = out_root / f"{base}.thumbnail.jpg"

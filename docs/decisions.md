@@ -85,6 +85,23 @@ by `mix`/`all` or alone with `huntcomp DIR thumb`.
 * Only automatic: no kill detection, so the frame is "sharp and well exposed", not
   necessarily "a kill". Delete/replace the jpg by hand if you prefer another frame.
 
+## Publishing *(code: `upload.py`, `[publish]`; details in `docs/publishing.md`)*
+User's decisions: upload **private with a scheduled public release date** (`publishAt`), releases
+**spread over days** (first date + every `interval_days`), **title without the word "highlights"**:
+`Hunt: Showdown | CYCLONE (2023)` (+ ` - Part NN` for multi-part), all videos into the **existing playlist
+"Hunt Showdown"** (found by title, never created). Category Gaming, not made for kids.
+Nothing uploads without `--go`; `plan` and a plain `upload` are read-only/dry runs. `uploaded: true` is set
+only by `verify` (processed + duration matches). The pipeline/uploader never deletes local files.
+`first_publish` / `interval_days` in `config.toml` are **placeholders (2026-12-12 18:00, every 3 days)**
+until the user picks real values.
+
+## Description size (YouTube limit 5000 bytes)
+Chapters + credits can exceed it on big directories. Therefore: (1) at most `music_max_unique` = 12
+different songs per video (a seeded subset that is cycled), which bounds the credit block; (2) chapters
+are per game, and if the text does not fit in `description_max_bytes` (4900) they coarsen to per day, then
+per month (tested with 400 games: per-month, 2.5 KB). The word "highlights" was also removed from the
+description heading.
+
 ## Credits in the description
 `<video>.description.txt` lists chapters, game versions and a `Music:` block with the credit
 of every audible song, **verbatim from `music/credits.json`** (NCS: the 3-line block shipped

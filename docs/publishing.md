@@ -1,6 +1,6 @@
 # Publishing options (researched 2026-12-05)
 
-Status: **no automation built yet; the user uploads manually for now.** Each video already ships with
+Status: **`upload.py` is built and dry-run tested; it has NOT uploaded anything yet** (needs the OAuth setup below). Each video already ships with
 `.mp4`, `.description.txt` (chapters, versions, teammates, music credits - paste verbatim) and
 `.thumbnail.jpg` (1280x720, < 2 MB).
 
@@ -37,3 +37,22 @@ Facts from Google's docs (quota page + revision history, Nov 2026 - verify befor
 4. Verification before the user deletes local clips: API `videos.list` -> `processingDetails.processingStatus == succeeded`,
    duration matches, then flip `uploaded: true`. The pipeline itself **never deletes sources**.
 5. Copyright: a Content ID claim on a track may monetise/mute; the credit lines in the description are required by NCS/CC BY.
+
+## Decisions (user, 2026-12-05) and the built uploader
+* Private + scheduled publish (`publishAt`), releases spread over days, no "highlights" in titles, one existing
+  playlist "Hunt Showdown". See `docs/decisions.md` -> Publishing.
+* `upload.py auth | plan | upload [--only DIR] [--limit N] [--go] | verify`.
+
+## One-time setup (user)
+1. <https://console.cloud.google.com> -> new project (e.g. "hunt-compiler").
+2. APIs & Services -> Library -> enable **YouTube Data API v3**.
+3. OAuth consent screen: User type *External*, add yourself as a test user. In "Testing" mode refresh tokens
+   expire after 7 days; click *Publish app* (stays unverified, fine for personal use) to avoid re-signing-in.
+4. Credentials -> Create credentials -> **OAuth client ID** -> type **Desktop app** -> download the JSON to
+   `~/.config/hunt-compiler/client_secret.json` (directory mode 700).
+5. `cd ~/src/hunt-compiler && .venv/bin/python upload.py auth` -> browser sign-in. The token is stored mode 600.
+   The scope is `youtube` (full channel management - needed for playlists/thumbnails). The token can also
+   delete videos, so keep `~/.config/hunt-compiler/` private. Revoke any time at
+   <https://myaccount.google.com/permissions>.
+6. First real run: `upload.py upload --only cyclone --go` (one 0.7 GB video), check it in Studio (private,
+   scheduled, thumbnail, playlist), then `upload.py verify`.

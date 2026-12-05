@@ -80,6 +80,7 @@ duck_attack_ms     = 15
 duck_release_ms    = 500
 final_lufs         = -16    # loudness target after mixing (YouTube reference is -14)
 aac_bitrate        = "320k"
+music_max_unique   = 12     # songs per video (a shuffled subset, cycled): keeps the credits short
 
 [output]
 max_hours = 10
@@ -93,3 +94,16 @@ max_scenes_sampled   = 40   # evenly spread over the video
 name_size   = 250
 name_max_w  = 0.62          # weapon name max width as fraction of frame width
 quality     = 90
+
+[publish]                   # see docs/publishing.md; used by upload.py
+title            = "Hunt: Showdown | {weapon} ({years})"     # multi-part videos get " - Part NN"
+description_max_bytes = 4900    # YouTube limit is 5000 bytes
+category_id      = 20           # Gaming
+tags             = ["Hunt Showdown", "Hunt: Showdown", "gameplay", "PC", "montage"]
+playlist         = "Hunt Showdown"      # existing playlist, found by title, never created
+made_for_kids    = false
+language         = "en"
+timezone         = "Europe/Berlin"
+first_publish    = "2026-12-12 18:00"    # local time of the first release, then every interval_days
+interval_days    = 3
+order            = "alphabetical"        # release order: alphabetical | manifest
