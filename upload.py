@@ -5,6 +5,8 @@
   upload.py plan                 read-only preview of titles, schedule and checks
   upload.py upload [--only DIR] [--limit N] [--go]
                                  upload, set thumbnail, add to the playlist (dry run without --go)
+  upload.py update-description [--only DIR] [--go]
+                                 push the local description to the live video
   upload.py verify               check processing and duration, then mark uploaded
 
 Credentials live in ~/.config/hunt-compiler/, settings in [publish] of config.toml.
@@ -230,6 +232,29 @@ def cmd_upload(cfg, only, limit, go):
     print("run `upload.py verify` after YouTube finishes processing")
 
 
+def cmd_update_description(cfg, only, go):
+    """Push the local description to the live video, keeping title, tags and category."""
+    manifest, _, plan = build_plan(cfg)
+    todo = [e for e in plan if e["manifest"].get("youtube_id") and (not only or e["key"].startswith(only + "/"))]
+    if not todo:
+        sys.exit("no uploaded videos to update")
+    yt = service() if go else None
+    for e in todo:
+        new = e["desc"].read_text()
+        print(f"- {e['key']}  ->  https://youtu.be/{e['manifest']['youtube_id']}")
+        if not go:
+            print(f"  would set description ({len(new.encode())} bytes); add --go to apply")
+            continue
+        v = yt.videos().list(part="snippet", id=e["manifest"]["youtube_id"]).execute()["items"][0]
+        sn = v["snippet"]
+        if sn["description"].strip() == new.strip():
+            print("  already up to date")
+            continue
+        sn["description"] = new
+        yt.videos().update(part="snippet", body={"id": v["id"], "snippet": sn}).execute()
+        print(f"  description updated (title kept: {sn['title']!r})")
+
+
 def cmd_verify(cfg):
     out_root = P(cfg["paths"]["output_root"])
     mp = out_root / "manifest.json"
@@ -240,7 +265,7 @@ def cmd_verify(cfg):
         print("nothing to verify")
         return
     rev = {v: k for k, v in ids.items()}
-    r = yt.videos().list(part="status,processingDetails,contentDetails", id=",".join(ids.values())).execute()
+    r = yt.videos().list(part="snippet,status,processingDetails,contentDetails", id=",".join(ids.values())).execute()
     import re
     for it in r.get("items", []):
         k = rev[it["id"]]
@@ -255,6 +280,12 @@ def cmd_verify(cfg):
               f"duration {dur}s (expected {m.get('duration_s')}s) -> {'VERIFIED' if ok else 'not yet'}")
         if st.get("rejectionReason"):
             print("   rejected:", st["rejectionReason"])
+        # sync the manifest with Studio edits
+        m["title"] = it["snippet"]["title"]
+        if st.get("publishAt"):
+            utc = dt.datetime.fromisoformat(st["publishAt"].replace("Z", "+00:00"))
+            m["publish_at"] = utc.astimezone(ZoneInfo(cfg["publish"]["timezone"])).isoformat()
+            m["publish_at_utc"] = st["publishAt"]
         if ok:
             m["verified"] = True
             m["uploaded"] = True
@@ -263,7 +294,7 @@ def cmd_verify(cfg):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["auth", "plan", "upload", "verify"])
+    ap.add_argument("cmd", choices=["auth", "plan", "upload", "verify", "update-description"])
     ap.add_argument("--only", help="weapon directory name")
     ap.add_argument("--limit", type=int, default=1)
     ap.add_argument("--go", action="store_true", help="really upload (otherwise dry run)")
@@ -275,6 +306,8 @@ def main():
         cmd_plan(cfg)
     elif a.cmd == "upload":
         cmd_upload(cfg, a.only, a.limit, a.go)
+    elif a.cmd == "update-description":
+        cmd_update_description(cfg, a.only, a.go)
     else:
         cmd_verify(cfg)
 

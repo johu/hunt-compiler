@@ -787,9 +787,10 @@ def music_bed(cfg, tracks, seed, need_s, target_lufs, work):
     return lst, starts
 
 
-def build_description(cfg, name, psc, chapters, team, used, credits):
+def build_description(cfg, name, psc, chapters, team, used, credits, t_outro=None, total=None):
     """YouTube description; over 5000 bytes, chapters coarsen from game to day to month.
-    chapters = [(seconds, first Scene of a game)]; the first is at 0:00."""
+    chapters = [(seconds, first Scene of a game)], listed as Intro, games, Outro.
+    Every chapter must last >= 10 s, so the first game starts at 0:10 and Outro needs >= 10 s."""
     limit = cfg["publish"]["description_max_bytes"]
     head = [f"{weapon_display(name)} - Hunt: Showdown", ""]
     vs = sorted({sc.version for sc in psc if sc.version}, key=lambda v: [int(x) for x in v.split(".")])
@@ -823,12 +824,15 @@ def build_description(cfg, name, psc, chapters, team, used, credits):
                 last = key
             if sc.version and sc.version not in out[-1][2]:
                 out[-1][2].append(sc.version)
-        lines = []
+        lines = ["0:00 Intro"]
+        out[0][0] = max(out[0][0], cfg["publish"]["min_chapter_s"])
         for t, sc, v in out:
             lab = short_date(sc.start) if gran != "month" else f"{MONTHS[sc.start.month - 1].title()} {sc.start.year}"
             if v:
                 lab += f" \u00b7 Update {'/'.join(v)}"
             lines.append(f"{fmt_t(t)} {lab}")
+        if t_outro is not None and total is not None and total - t_outro >= cfg["publish"]["min_chapter_s"] + 0.5:
+            lines.append(f"{fmt_t(t_outro)} Outro")
         return lines
 
     for gran in ("game", "day", "month"):
@@ -872,6 +876,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
                 chapters.append((t, sc))
             seq += [card, scene]
             t += vdur(card) + vdur(scene)
+        t_outro = t        # outro cards start here (chapter 'Outro')
         O = cfg["outro"]
         team = load_teammates(psc[0].start.date(), psc[-1].start.date(), O["teammates_sort"])
         if team:
@@ -920,8 +925,6 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         t += thanks_d
         # chapters need 0:00 first and >= 10 s each:
         # the first game's chapter starts at 0:00
-        if chapters:
-            chapters[0] = (0.0, chapters[0][1])
         D = t
         base = part_base(name, pi, psc) + cfg["_suffix"]
         mp4 = out_root / f"{base}.mp4"
@@ -959,7 +962,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
              "-b:a", A["aac_bitrate"], "-t", f"{D:.3f}", "-movflags", "+faststart", "-f", "mp4", tmp])
         tmp.rename(mp4)
 
-        desc_text, gran = build_description(cfg, name, psc, chapters, team, used, credits)
+        desc_text, gran = build_description(cfg, name, psc, chapters, team, used, credits, t_outro, D)
         if gran != "game":
             print(f"  note: description too long for YouTube (5000 B) -> chapters per {gran}")
         mp4.with_suffix(".description.txt").write_text(desc_text)
@@ -968,10 +971,12 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
             jpg = out_root / f"{base}.thumbnail.jpg"
             make_thumbnail(cfg, name, pi, len(parts), psc, jpg, work)
             continue
-        manifest[f"{name}/{mp4.name}"] = {
+        key_ = f"{name}/{mp4.name}"
+        prev = manifest.get(key_, {})       # keep the upload record on re-mix
+        manifest[key_] = {**prev,
             "scenes": len(psc), "duration_s": round(D),
             "sources": [str(c.path) for sc in psc for c, _, _ in sc.segs],
-            "music": [u.name for u in used], "uploaded": False}
+            "music": [u.name for u in used], "uploaded": prev.get("uploaded", False)}
         manifest_p.write_text(json.dumps(manifest, indent=1))
         print(f"  -> {mp4}")
         jpg = out_root / f"{base}.thumbnail.jpg"

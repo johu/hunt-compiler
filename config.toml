@@ -96,7 +96,8 @@ name_max_w  = 0.62          # weapon name max width as fraction of frame width
 quality     = 90
 
 [publish]                   # see docs/publishing.md; used by upload.py
-title            = "Hunt: Showdown | {weapon} ({years})"     # multi-part videos get " - Part NN"
+title            = "Hunt: Showdown | {weapon}"     # multi-part videos get " - Part NN" (year removed by user)
+min_chapter_s    = 10.0         # YouTube: every chapter must last >= 10 s
 description_max_bytes = 4900    # YouTube limit is 5000 bytes
 category_id      = 20           # Gaming
 tags             = ["Hunt Showdown", "Hunt: Showdown", "gameplay", "PC", "montage"]
@@ -104,6 +105,6 @@ playlist         = "Hunt Showdown"      # existing playlist, found by title, nev
 made_for_kids    = false
 language         = "en"
 timezone         = "Europe/Berlin"
-first_publish    = "2026-12-12 18:00"    # local time of the first release, then every interval_days
+first_publish    = "2026-12-05 18:00"    # local time of the first release, then every interval_days
 interval_days    = 3
 order            = "alphabetical"        # release order: alphabetical | manifest
