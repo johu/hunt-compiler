@@ -29,13 +29,21 @@ NVIDIA saves N seconds around each kill, so consecutive kills overlap (verified:
 * Non-overlapping clips stay separate scenes (a fade between them). `merge_gap_s` can also
   merge clips separated by a small gap; default 0 (off).
 
-## Transitions *(code: `render_scene`, `render_card`)*
-* Each scene fades to black (0.5 s), then a black **date card** (1.6 s), then the next scene
-  fades in (0.5 s). Game audio fades with the picture.
-* Card = two lines, centred: big date (`14 NOVEMBER 2023`), small grey
+## Transitions *(code: `render_scene`, `render_card`, `card_spec`)*
+Feedback round 1 (cyclone review): fades were too fast, the first two clips were the same
+game and did not need a date card.
+* **Same game** (next scene starts <= `same_game_gap_min` = 10 min after the previous
+  one ended): plain dip-to-black, scene fades out 1.0 s, black hold 0.4 s (`gap_black_s`),
+  next scene fades in 1.0 s. **No text.** Game audio fades with the picture.
+* **New game** (longer gap, new day, or first scene of a part): fade out 1.0 s, black
+  **date card** 2.0 s, fade in 1.0 s.
+  Card = two lines, centred: big date (`14 NOVEMBER 2023`), small grey
   `HUNT: SHOWDOWN · UPDATE 1.14` (see `docs/hunt-versions.md`). Font: Bebas Neue (OFL),
   tracked caps, rendered with Pillow.
-* The card is shown before **every** scene, including the first.
+* "Same game" is a time heuristic (Hunt matches last up to ~40 min, but clips 26 min apart
+  were judged different games by the user). `plan` prints `NEW GAME` / `same game` per
+  scene; tune `same_game_gap_min` if it guesses wrong.
+* YouTube chapters: one per game (same-game scenes continue the previous chapter).
 
 ## Intro
 Black, weapon name centred (directory name uppercased, overrides in
@@ -51,8 +59,13 @@ Multi-part videos add a small `PART 02` line.
   the game gets loud. If music is too quiet/loud, change `music_offset_db`;
   if ducking is too strong/weak change `duck_threshold` / `duck_ratio`.
 * Whole mix is then loudness-normalised to **-16 LUFS** (`final_lufs`) with a linear gain
-  (balance untouched, peaks <= -1.5 dBTP). Without this the video was -26 LUFS, ~10 dB
+  (balance untouched), then a limiter at -2 dBFS so AAC encoding stays below 0 dBFS (without it
+  the hype music measured +1.1 dBFS true peak). Without this the video was -26 LUFS, ~10 dB
   quieter than the raw clips, and YouTube does not boost quiet uploads.
+* **Music mood: hype**, not chill (feedback round 1: first set was too chill). Active set is
+  electronic/rock/action tracks, 118-170 BPM, in `music/incompetech/`; the chill tracks are parked
+  in `music/_chill/` (any folder starting with `_` is ignored). Level offsets unchanged;
+  re-tune `music_offset_db` after listening.
 * Music: royalty-free only, supplied by the user (see `docs/music-sources.md`).
   Deterministic shuffle per compilation, each track faded in/out, bed fades out at the end.
 * Audio delivered as AAC 320k.

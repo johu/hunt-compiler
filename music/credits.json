@@ -263,5 +263,245 @@
   "source": "incompetech.com",
   "bpm": "101",
   "feel": "Dark, Driving, Mysterious"
+ },
+ "Shiny Tech.mp3": {
+  "line": "\"Shiny Tech\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100078)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "138",
+  "feel": "Driving, Action, Intense, Uplifting, Bright"
+ },
+ "Shiny Tech2.mp3": {
+  "line": "\"Shiny Tech II\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100077)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "138",
+  "feel": "Driving, Action, Intense, Dark"
+ },
+ "Club Diver.mp3": {
+  "line": "\"Club Diver\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1200020)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "140",
+  "feel": "Aggressive, Dark, Driving, Grooving, Intense, Unnerving"
+ },
+ "Cognitive Dissonance.mp3": {
+  "line": "\"Cognitive Dissonance\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100289)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "120",
+  "feel": "Driving, Aggressive, Action"
+ },
+ "Blown Away.mp3": {
+  "line": "\"Blown Away\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1200100)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "170",
+  "feel": "Aggressive, Driving, Grooving, Intense"
+ },
+ "Cut and Dry.mp3": {
+  "line": "\"Cut and Dry\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100852)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "122",
+  "feel": "Aggressive, Driving, Grooving"
+ },
+ "Long Time Coming.mp3": {
+  "line": "\"Long Time Coming\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100173)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "120",
+  "feel": "Driving, Action, Grooving"
+ },
+ "In a Heartbeat.mp3": {
+  "line": "\"In a Heartbeat\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100197)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "130",
+  "feel": "Aggressive, Unnerving, Action, Driving, Dark, Intense"
+ },
+ "Eighties Action.mp3": {
+  "line": "\"Eighties Action\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100243)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "132",
+  "feel": "Driving, Action"
+ },
+ "Future Gladiator.mp3": {
+  "line": "\"Future Gladiator\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1200051)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "132",
+  "feel": "Aggressive, Dark, Driving, Epic, Mysterious, Unnerving"
+ },
+ "Cool Rock.mp3": {
+  "line": "\"Cool Rock\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100279)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "128",
+  "feel": "Intense, Driving, Aggressive"
+ },
+ "Hotrock.mp3": {
+  "line": "\"Hotrock\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100201)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "124",
+  "feel": "Intense, Driving, Aggressive"
+ },
+ "Neolith.mp3": {
+  "line": "\"Neolith\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100140)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "145",
+  "feel": "Aggressive, Driving, Intense"
+ },
+ "Breakdown.mp3": {
+  "line": "\"Breakdown\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100796)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "140",
+  "feel": "Aggressive, Driving, Grooving"
+ },
+ "El Magicia.mp3": {
+  "line": "\"El Magicia\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100242)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "118",
+  "feel": "Aggressive, Driving, Intense, Dark, Action"
+ },
+ "Welcome to the Show.mp3": {
+  "line": "\"Welcome to the Show\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100013)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "124",
+  "feel": "Action, Driving"
+ },
+ "Movement Proposition.mp3": {
+  "line": "\"Movement Proposition\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100778)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "126",
+  "feel": "Action, Aggressive, Driving, Epic, Grooving, Intense"
+ },
+ "Unity.mp3": {
+  "line": "\"Unity\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1400014)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "140",
+  "feel": "Action, Driving, Intense"
+ },
+ "The Whip Theme (Extended Version).mp3": {
+  "line": "\"The Whip (Extended Version)\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1100893)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "126",
+  "feel": "Action, Aggressive, Intense"
+ },
+ "Furious Freak.mp3": {
+  "line": "\"Furious Freak\" Kevin MacLeod (incompetech.com/music/royalty-free/index.html?isrc=USUAN1600021)",
+  "footer": [
+   "Music by Kevin MacLeod (incompetech.com)",
+   "Licensed under Creative Commons: By Attribution 4.0",
+   "http://creativecommons.org/licenses/by/4.0/"
+  ],
+  "license": "CC BY 4.0",
+  "source": "incompetech.com",
+  "bpm": "160",
+  "feel": "Driving, Intense, Bright"
  }
 }

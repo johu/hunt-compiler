@@ -24,9 +24,11 @@ min_correlation = 0.70      # normalized audio cross-correlation to accept an ov
 merge_gap_s     = 0.0       # >0: also merge clips separated by <= this gap into one scene
 
 [transition]
-fade_s   = 0.5              # scene fade out / fade in (game audio fades too)
-card_s   = 1.6              # black card between scenes showing date + version
-card_text_fade_s = 0.4
+fade_s   = 1.0              # scene fade out / fade in (game audio fades too)
+card_s   = 2.0              # black card before the first scene of each game: date + version
+card_text_fade_s = 0.5
+same_game_gap_min = 10      # scenes closer than this are one match: plain fade, no card
+gap_black_s = 0.4           # black hold between faded scenes of the same match
 
 [intro]
 duration_s = 3.0

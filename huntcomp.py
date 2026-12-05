@@ -126,6 +126,7 @@ class Scene:
     start: dt.datetime = None
     version: str = ""
     overlaps: list = field(default_factory=list)  # human readable
+    new_game: bool = True                         # False: same match as previous scene
 
 
 def hunt_version(day, versions):
@@ -182,6 +183,11 @@ def build_scenes(clips, cfg, cache, versions):
         first = sc.segs[0][0]
         sc.start = first.ts
         sc.version = hunt_version(first.ts.date(), versions)
+    gap_max = cfg["transition"]["same_game_gap_min"] * 60
+    for prev, sc in zip(scenes, scenes[1:]):
+        lc = prev.segs[-1][0]
+        gap = (sc.start - (lc.ts + dt.timedelta(seconds=lc.dur))).total_seconds()
+        sc.new_game = gap > gap_max
     return scenes
 
 
@@ -223,7 +229,7 @@ def make_card(cfg, path, lines, accent_line=None):
         asc, desc = font.getmetrics()
         items.append((text, font, size * tcfg[tkey], color, size))
         total += size
-    gap = int(items[0][4] * 0.35)
+    gap = int(items[0][4] * 0.35) if items else 0
     line_h = 0
     if accent_line:
         line_h = 4
@@ -243,6 +249,24 @@ def make_card(cfg, path, lines, accent_line=None):
     img.save(path)
 
 
+def card_spec(cfg, seg_dir, sc, show):
+    """Transition before a scene: a date/version card, or a plain black gap within a game.
+    Returns (png, mkv, lines, duration, text_fade)."""
+    T = cfg["transition"]
+    if show:
+        lines = [(date_text(sc.start), "date_size", "date_tracking", "#FFFFFF")]
+        if sc.version:
+            lines.append((f"HUNT: SHOWDOWN  \u00b7  UPDATE {sc.version}", "version_size",
+                          "version_tracking", cfg["text"]["version_color"]))
+        png = seg_dir / f"card_{h8(lines, cfg['text'])}.png"
+        dur, tf = T["card_s"], T["card_text_fade_s"]
+    else:
+        lines = []
+        png = seg_dir / "gap.png"
+        dur, tf = T["gap_black_s"], 0
+    return png, png.with_suffix(f".{h8(dur, tf, cfg['video'])}.mkv"), lines, dur, tf
+
+
 def venc(cfg):
     v = cfg["video"]
     cs = v["colorspace"]
@@ -260,7 +284,9 @@ def render_card(cfg, png, out, dur, fade_in, fade_out):
     tmp = out.with_suffix(".part.mkv")
     run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", v["fps"], "-t", dur, "-i", png,
          "-f", "lavfi", "-t", dur, "-i", "anullsrc=r=48000:cl=stereo",
-         "-vf", f"fade=t=in:st=0:d={fade_in},fade=t=out:st={dur - fade_out}:d={fade_out},format=yuv420p",
+         "-vf", ",".join(([f"fade=t=in:st=0:d={fade_in}"] if fade_in else [])
+                         + ([f"fade=t=out:st={dur - fade_out}:d={fade_out}"] if fade_out else [])
+                         + ["format=yuv420p"]),
          "-r", v["fps"], *venc(cfg), "-shortest", tmp])
     tmp.rename(out)
 
@@ -390,7 +416,8 @@ def main():
     print(f"{name}: {len(clips)} clips -> {len(scenes)} scenes, {len(parts)} part(s)"
           f"{f' ({ndrop} fully-contained dropped)' if ndrop else ''}")
     for i, sc in enumerate(scenes, 1):
-        tag = f"  scene {i:3d} {sc.start:%Y-%m-%d %H:%M:%S}  v{sc.version:<6} {sc.dur:6.1f}s  {len(sc.segs)} clip(s)"
+        tag = (f"  scene {i:3d} {sc.start:%Y-%m-%d %H:%M:%S}  v{sc.version:<6} {sc.dur:6.1f}s  "
+               f"{len(sc.segs)} clip(s)  {'NEW GAME' if sc.new_game else 'same game'}")
         print(tag)
         for o in sc.overlaps:
             print("       ", o)
@@ -416,16 +443,12 @@ def main():
             if not png.exists():
                 make_card(cfg, png, lines, accent_line=W * 0.12)
             render_card(cfg, png, png.with_suffix(".mkv"), I["duration_s"], I["fade_in_s"], I["fade_out_s"])
-            for sc in psc:
+            for si, sc in enumerate(psc):
                 n += 1
-                dtxt = [(date_text(sc.start), "date_size", "date_tracking", "#FFFFFF")]
-                if sc.version:
-                    dtxt.append((f"HUNT: SHOWDOWN  \u00b7  UPDATE {sc.version}", "version_size",
-                                 "version_tracking", cfg["text"]["version_color"]))
-                cpng = seg_dir / f"card_{h8(dtxt, cfg['text'])}.png"
+                cpng, cmkv, clines, cdur, ctf = card_spec(cfg, seg_dir, sc, sc.new_game or si == 0)
                 if not cpng.exists():
-                    make_card(cfg, cpng, dtxt)
-                render_card(cfg, cpng, cpng.with_suffix(f".{h8(CARD, tf, cfg['video'])}.mkv"), CARD, tf, tf)
+                    make_card(cfg, cpng, clines)
+                render_card(cfg, cpng, cmkv, cdur, ctf, ctf)
                 key = h8([(c.path.name, round(t0, 3), round(t1, 3)) for c, t0, t1 in sc.segs],
                          cfg["video"], F)
                 out = seg_dir / f"scene_{key}.mkv"
@@ -438,7 +461,9 @@ def main():
 
 def music_tracks(cfg):
     md = P(cfg["paths"]["music_dir"])
-    return sorted(p for p in md.rglob("*") if p.suffix.lower() in MUSIC_EXT) if md.exists() else []
+    return sorted(p for p in md.rglob("*")
+                  if p.suffix.lower() in MUSIC_EXT
+                  and not any(part.startswith("_") for part in p.relative_to(md).parts)) if md.exists() else []
 
 
 def game_ref_lufs(clips, cache, cpath):
@@ -502,20 +527,18 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips):
             lines.append((f"PART {pi:02d}", "version_size", "version_tracking", cfg["text"]["version_color"]))
         intro = next(seg_dir.glob(f"intro_{pi:02d}_{h8(lines, cfg['text'], cfg['intro'])}.mkv"))
         seq, chapters, t = [intro], [(0.0, "Intro")], vdur(intro)
-        for sc in psc:
-            dtxt = [(date_text(sc.start), "date_size", "date_tracking", "#FFFFFF")]
-            if sc.version:
-                dtxt.append((f"HUNT: SHOWDOWN  \u00b7  UPDATE {sc.version}", "version_size",
-                             "version_tracking", cfg["text"]["version_color"]))
-            card = seg_dir / f"card_{h8(dtxt, cfg['text'])}.{h8(CARD, tf, cfg['video'])}.mkv"
+        for si, sc in enumerate(psc):
+            show = sc.new_game or si == 0
+            _, card, _, _, _ = card_spec(cfg, seg_dir, sc, show)
             key = h8([(c.path.name, round(t0, 3), round(t1, 3)) for c, t0, t1 in sc.segs],
                      cfg["video"], F)
             scene = seg_dir / f"scene_{key}.mkv"
             for f in (card, scene):
                 if not f.exists():
                     sys.exit(f"missing segment {f.name} - run the 'segments' stage first")
-            chapters.append((t, f"{short_date(sc.start)} \u00b7 Update {sc.version}" if sc.version
-                             else short_date(sc.start)))
+            if show:   # one chapter per game
+                chapters.append((t, f"{short_date(sc.start)} \u00b7 Update {sc.version}" if sc.version
+                                 else short_date(sc.start)))
             seq += [card, scene]
             t += vdur(card) + vdur(scene)
         D = t
@@ -548,9 +571,9 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips):
         m = run(["ffmpeg", "-nostats", "-i", mixf, "-af",
                  f"loudnorm=I={tgt}:TP=-1.5:LRA=20:print_format=json", "-f", "null", "-"])
         j, _ = json.JSONDecoder().raw_decode(m.stderr[m.stderr.rindex("{"):])
-        ln = (f"loudnorm=I={tgt}:TP=-1.5:LRA=20:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
+        ln = (f"loudnorm=I={tgt}:TP=-2.0:LRA=20:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
               f"measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:"
-              f"offset={j['target_offset']}:linear=true,aresample=48000")
+              f"offset={j['target_offset']}:linear=true,aresample=48000,alimiter=limit=0.8:level=disabled")
         print(f"  mix loudness {j['input_i']} LUFS -> {tgt} LUFS", flush=True)
         tmp = mp4.with_suffix(".part.mp4")
         run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", mixf,

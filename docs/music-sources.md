@@ -54,8 +54,10 @@ audio. Re-running `mix` with a different music folder never re-encodes video.
 
 ## Downloaded set (2026-12-05)
 
-22 tracks from **Incompetech / Kevin MacLeod** (CC BY 4.0), about 77 min, in
-`music/incompetech/`. Picked **by metadata only** (BPM 90-120, 2-5 min, feel tags
+42 tracks from **Incompetech / Kevin MacLeod** (CC BY 4.0). **28 active** (about 95 min,
+`music/incompetech/`, hype: electronic/rock/action, 118-170 BPM) and **14 parked** in
+`music/_chill/` after review feedback ("too chill, something hype"). Folders starting with `_`
+are ignored by the pipeline. Picked **by metadata only** (BPM 90-120, 2-5 min, feel tags
 Grooving/Driving/Relaxed/Calming/Mysterious/Action; excluded Bouncy/Humorous/8-bit/vocal
 tracks). Nobody has listened to them yet: drop weak ones by deleting the file.
 Catalog: `https://incompetech.com/music/royalty-free/pieces.json`, files at
