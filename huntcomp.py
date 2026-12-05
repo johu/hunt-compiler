@@ -567,6 +567,9 @@ def main():
     ap.add_argument("--out", help="override [paths].output_root")
     ap.add_argument("--only", action="append",
                     help="restrict music to files whose name contains this text (repeatable)")
+    ap.add_argument("--saturation", type=float, help="override [grade].saturation (for A/B comparisons)")
+    ap.add_argument("--suffix", default="", help="append to output file names, e.g. ' [sat 1.40]'; "
+                    "suffixed runs are not written to manifest.json")
     ap.add_argument("--limit", type=int, help="only the first N scenes (quick test)")
     a = ap.parse_args()
 
@@ -575,6 +578,9 @@ def main():
         cfg["paths"]["music_dir"] = a.music_dir
     if a.out:
         cfg["paths"]["output_root"] = a.out
+    if a.saturation:
+        cfg["grade"]["saturation"] = a.saturation
+    cfg["_suffix"] = a.suffix
     versions = json.loads((ROOT / "data/hunt_versions.json").read_text())["versions"]
     src = Path(a.dir).expanduser().resolve()
     name = src.name
@@ -645,7 +651,7 @@ def main():
     if a.stage == "thumb":
         out_root = P(cfg["paths"]["output_root"]) / name
         for pi, psc in enumerate(parts, 1):
-            jpg = out_root / f"{part_base(name, pi, psc)}.thumbnail.jpg"
+            jpg = out_root / f"{part_base(name, pi, psc)}{cfg['_suffix']}.thumbnail.jpg"
             clip, t = make_thumbnail(cfg, name, pi, len(parts), psc, jpg, work)
             print(f"thumbnail -> {jpg} (frame from {clip.path.name} @ {t:.1f}s)")
 
@@ -856,7 +862,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         if chapters:
             chapters[0] = (0.0, chapters[0][1])
         D = t
-        base = part_base(name, pi, psc)
+        base = part_base(name, pi, psc) + cfg["_suffix"]
         mp4 = out_root / f"{base}.mp4"
         lst = work / f"concat_{pi:02d}.txt"
         lst.write_text("".join(f"file '{f}'\n" for f in seq))
@@ -916,6 +922,11 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
                 desc += [ln_] + ([""] if "\n" in ln_ else [])
             desc += foots
         mp4.with_suffix(".description.txt").write_text("\n".join(desc) + "\n")
+        if cfg["_suffix"]:      # A/B variant: do not track in the manifest
+            print(f"  -> {mp4}")
+            jpg = out_root / f"{base}.thumbnail.jpg"
+            make_thumbnail(cfg, name, pi, len(parts), psc, jpg, work)
+            continue
         manifest[f"{name}/{mp4.name}"] = {
             "scenes": len(psc), "duration_s": round(D),
             "sources": [str(c.path) for sc in psc for c, _, _ in sc.segs],

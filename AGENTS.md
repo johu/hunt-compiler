@@ -43,6 +43,9 @@ behaviour through `config.toml` and update `docs/decisions.md` when the user cha
 6. After a directory is verified and the user has uploaded it, `work/<dir>` may be deleted
    (ask first - it is a deletion).
 
+A/B variants (e.g. grade strength): `huntcomp DIR all --saturation 1.4 --suffix " [sat 1.40]"` writes
+separate files next to the normal output and does not touch `manifest.json`.
+
 Quick test of a big directory: `huntcomp DIR all --limit 5 --out /tmp/hc_test`.
 
 ## Verification checklist (do before reporting a result)
