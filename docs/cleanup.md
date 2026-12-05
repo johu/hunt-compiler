@@ -1,7 +1,7 @@
 # Freeing disk space after publishing
 
 **User decisions (2026-12-05):** after a video is live and approved, delete **everything** (sources and the
-compilation mp4) after a **30-day hold**. YouTube then holds the only copy of the footage, in its re-encoded
+compilation mp4) after a **7-day hold** (reduced from 30 on 2026-12-05; `hold_days` in config.toml). YouTube then holds the only copy of the footage, in its re-encoded
 form (Studio only offers that processed version for download). The user accepted this trade-off.
 
 Why not "keep compilations": they are ~87 % of the source size (cyclone 658 MB vs 755 MB), so keeping them frees almost nothing.
@@ -17,7 +17,7 @@ Why not "keep compilations": they are ~87 % of the source size (cyclone 658 MB v
      (same filesystem -> instant, no extra space), with `hold.json` (expiry date, original paths)
    * keeps `.description.txt`, `.thumbnail.jpg` and the manifest entry
 6. during the hold: `cleanup.py restore DIR --go` puts everything back; `cleanup.py status` lists holds
-7. after 30 days: `cleanup.py purge` (dry run), `cleanup.py purge --go` deletes expired holds permanently
+7. after 7 days (`[cleanup] hold_days`): `cleanup.py purge` (dry run), `cleanup.py purge --go` deletes expired holds permanently
 
 ## Hard preconditions (code refuses otherwise)
 * every manifest entry of DIR: uploaded + `verified`

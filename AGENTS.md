@@ -41,7 +41,7 @@ behaviour through `config.toml` and update `docs/decisions.md` when the user cha
    Verify (see below), then tell the user the output path. Update nothing in `manifest.json`
    except what the pipeline writes; the user flips `uploaded` themselves.
 6. Cleanup follows `docs/cleanup.md`: `cleanup.py plan` -> (user approves the live video) ->
-   `stage --confirm DIR --go` -> 30-day hold -> `purge --go`. **Never run `stage`/`purge --go` without the
+   `stage --confirm DIR --go` -> 7-day hold -> `purge --go`. **Never run `stage`/`purge --go` without the
    user's explicit go-ahead for that directory.** User decided: delete everything after the hold.
    `huntcomp DIR clean-work` removes stale tuning intermediates (dry run by default).
 

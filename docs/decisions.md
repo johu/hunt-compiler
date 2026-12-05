@@ -97,7 +97,7 @@ until the user picks real values.
 
 ## Cleanup (feedback round 6; details `docs/cleanup.md`)
 After a video is live and approved: **delete everything** (sources + compilation mp4; work files at once) after a
-**30-day hold** in `~/videos/_pending_delete/`. Two steps (`stage` moves, `purge` deletes), live YouTube check
+**7-day hold** (was 30; user reduced it) in `~/videos/_pending_delete/`. Two steps (`stage` moves, `purge` deletes), live YouTube check
 required, manifest-exact file lists, typed confirmation. YouTube is then the only copy (re-encoded) - accepted by the user.
 
 ## Curation, debug video, tags (feedback round 7; `docs/curation.md`)
@@ -138,6 +138,11 @@ Two-column name/song cards: the block of columns is centred on the frame (column
 Cyclone re-rendered in 4K (same single track "Energy"); the uploaded 1440p version is kept locally as `[1440p]`.
 `upload.py upload --reupload --only DIR [--publish-at ...]` uploads a NEW copy of an uploaded video; the old video is never
 deleted by the tool (the user removes/unschedules it in Studio, or explicitly asks for an API action).
+
+## Cyclone re-upload (round 11)
+Cyclone 4K was uploaded as a NEW video `<video-id>` (private, scheduled 2026-12-05 18:00 CET, in the "Hunt Showdown"
+playlist); the manifest keeps the replaced id in `previous_youtube_ids` (`<video-id>`, private, same schedule). The old video
+is NOT deleted/unscheduled by the tools: user decision pending (delete in Studio, or ask the agent to unschedule it).
 
 ## Description size (YouTube limit 5000 bytes)
 Chapters + credits can exceed it on big directories. Therefore: (1) at most `music_max_unique` = 12
