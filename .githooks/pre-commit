@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""pre-commit hook: refuse credentials (OAuth secrets, tokens, private keys).
+
+Enable once per clone: git config core.hooksPath .githooks
+"""
+import re
+import subprocess
+import sys
+
+
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, text=True).stdout
+
+
+names = git("diff", "--cached", "--name-only", "--diff-filter=ACMR").splitlines()
+bad_files = [n for n in names if re.search(r"(^|/)(client_secret[^/]*\.json|token\.json|\.env)$", n)]
+
+added = "\n".join(
+    l[1:] for l in git("diff", "--cached", "-U0").splitlines() if l.startswith("+") and not l.startswith("+++")
+)
+patterns = {
+    "Google OAuth client secret": r"GOCSPX-[A-Za-z0-9_-]{10,}",
+    "Google API key": r"AIza[0-9A-Za-z_-]{30,}",
+    "Google access token": r"ya29\.[0-9A-Za-z_-]{20,}",
+    "client_secret value": r'"client_secret"\s*:\s*"[^"]{10,}"',
+    "refresh_token value": r'"refresh_token"\s*:\s*"[^"]{10,}"',
+    "private key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
+}
+hits = [label for label, rx in patterns.items() if re.search(rx, added)]
+
+if bad_files or hits:
+    print("commit refused: credentials must never enter the repository.", file=sys.stderr)
+    for f in bad_files:
+        print(f"  - file not allowed: {f}", file=sys.stderr)
+    for h in hits:
+        print(f"  - staged content looks like a {h}", file=sys.stderr)
+    print("Keep credentials in ~/.config/hunt-compiler/ and check `git status` before `git add`.", file=sys.stderr)
+    sys.exit(1)

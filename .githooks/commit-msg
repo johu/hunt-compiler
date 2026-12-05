@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""commit-msg hook: conventional commits, 50/72 rule, prose body without bullets.
+
+Enable once per clone: git config core.hooksPath .githooks
+"""
+import re
+import sys
+
+TYPES = "feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert"
+
+msg = open(sys.argv[1], encoding="utf-8").read()
+lines = [l for l in msg.splitlines() if not l.startswith("#")]
+while lines and not lines[-1].strip():
+    lines.pop()
+if not lines:
+    sys.exit("commit-msg: empty message")
+
+subject = lines[0]
+if subject.startswith(("Merge ", 'Revert "', "fixup!", "squash!")):
+    sys.exit(0)
+
+errors = []
+if not re.match(rf"^({TYPES})(\([a-z0-9._-]+\))?!?: \S", subject):
+    errors.append(f"subject must look like 'type(scope): text' with type in {TYPES.replace('|', ', ')}")
+if len(subject) > 50:
+    errors.append(f"subject is {len(subject)} characters, the limit is 50")
+if subject.endswith("."):
+    errors.append("subject must not end with a period")
+if len(lines) > 1 and lines[1].strip():
+    errors.append("the second line must be blank")
+for n, line in enumerate(lines[2:], start=3):
+    if len(line) > 72 and not re.match(r"^\s*https?://", line):
+        errors.append(f"line {n} is {len(line)} characters, wrap the body at 72")
+    if re.match(r"^\s*([-*+•]|\d+[.)])\s+", line):
+        errors.append(f"line {n}: no bullet or numbered lists, write short prose")
+
+if errors:
+    print("commit message rejected:", file=sys.stderr)
+    for e in errors:
+        print("  - " + e, file=sys.stderr)
+    sys.exit(1)

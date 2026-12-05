@@ -97,6 +97,15 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
 ## Publishing
 See `docs/publishing.md` (options researched; nothing automated; ask before anything that talks to YouTube).
 
+## Commits and secrets
+* Conventional commits: `type(scope): subject` with type one of feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert.
+* 50/72 rule: subject at most 50 characters, imperative, lowercase after the colon, no period. Blank line, then a body wrapped at 72.
+* The body is short human prose that says why the change was made, not what the diff already shows. No bullet or numbered lists, no headings.
+* One topic per commit. Squash false starts so the history shows only the final approach.
+* This is an ordinary git repo, not the dotfiles repo. Never run `git add -A` blindly: read `git status` first.
+* Credentials never enter the repo: `client_secret*.json`, `token.json`, `.env`, `data/teammates.json` and `data/curation/*.json` are git-ignored, never force-add them. Credentials live in `~/.config/hunt-compiler/`.
+* After cloning, enable the hooks: `git config core.hooksPath .githooks`. The commit-msg hook enforces the message rules, the pre-commit hook refuses credentials.
+
 ## Open items
 * Music: 22 Incompetech tracks downloaded (metadata-picked, not auditioned). More sources
   (Jamendo needs a free API key from the user) are optional; NCS is manual-download only
