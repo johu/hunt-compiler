@@ -19,7 +19,7 @@ bufsize = "100M"
 
 [grade]                     # saturation plus adaptive brightness and contrast per scene
 enabled      = true
-saturation   = 1.20         # all scenes
+saturation   = 1.30         # all scenes
 target_luma  = 0.30         # scenes with mean luma below this are lifted (gamma) towards it ...
 gamma_max    = 1.9          # ... but never more than this (night)
 flat_std     = 0.11         # scenes with luma std below this (fog, haze) get extra contrast ...
@@ -50,6 +50,7 @@ text       = "THANKS FOR WATCHING"
 duration_s = 6.0
 fade_in_s  = 1.2
 fade_out_s = 2.0
+teammates_sort    = "alphabetical"   # or "roster" (order in data/teammates.json)
 teammates_header  = "PLAYED WITH"   # card before the music card; names from data/teammates.json
 songs_base_s       = 3.5   # "MUSIC" card shown before the thank-you card
 songs_per_track_s  = 1.2

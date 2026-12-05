@@ -663,7 +663,7 @@ def song_display(credit, track):
     return sname.replace(" - ", " \u00b7 ", 1)
 
 
-def load_teammates(part_first, part_last):
+def load_teammates(part_first, part_last, order="alphabetical"):
     """Names from data/teammates.json, each with an optional from/to period.
     Listed when the period overlaps the part's clip dates; no period = always."""
     p = ROOT / "data/teammates.json"
@@ -675,7 +675,7 @@ def load_teammates(part_first, part_last):
         hi = dt.date.fromisoformat(t["to"]) if t.get("to") else dt.date.max
         if lo <= part_last and hi >= part_first and t["name"] not in out:
             out.append(t["name"])
-    return out
+    return sorted(out, key=str.casefold) if order == "alphabetical" else out
 
 
 def songs_card_s(cfg, n):
@@ -805,7 +805,7 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
             seq += [card, scene]
             t += vdur(card) + vdur(scene)
         O = cfg["outro"]
-        team = load_teammates(psc[0].start.date(), psc[-1].start.date())
+        team = load_teammates(psc[0].start.date(), psc[-1].start.date(), O["teammates_sort"])
         if team:
             tcd = songs_card_s(cfg, len(team))
             tpng = seg_dir / f"team_{h8(team, cfg['text'], O['teammates_header'])}.png"

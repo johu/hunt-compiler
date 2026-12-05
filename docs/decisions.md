@@ -55,7 +55,9 @@ Black, weapon name centred (directory name uppercased, overrides in
 Up to three cards at the end of every part (config `[outro]`), in this order:
 0. **Teammates card** (only if the roster has names for this video) - grey `PLAYED WITH`
    header, one name per line, same layout/timing rules as the songs card. Names come from the
-   **manual roster** `data/teammates.json` (user's decision: no OCR). Each entry
+   **manual roster** `data/teammates.json` (user's decision: no OCR). Names are listed
+   **alphabetically** (case-insensitive, `teammates_sort = "alphabetical"`; set `"roster"` to keep
+   the file order), so nobody is ranked above anyone else. Each entry
    `{"name": "TOB2TA", "from": "YYYY-MM-DD"?, "to": "YYYY-MM-DD"?}`: with dates the person is
    listed only in videos whose clip dates overlap that range, without dates in every video.
    Also printed as `Played with: ...` in the description. Why manual: the names visible in the
@@ -99,7 +101,7 @@ Hunt looks washed out and night/fog scenes are hard to see (feedback round 5). G
 per scene in the scene encode, and to the thumbnail frame, as one range-aware `lutyuv` filter on
 the YUV frames (no colour-space conversion). Not `eq`: its gamma treats studio-range black
 (Y=16) as 16/255 and lifts blacks into a milky haze (first attempt, rejected).
-* **Saturation x1.20** on every scene (flat boost; the footage is desaturated overall).
+* **Saturation x1.30** on every scene (was 1.20; user asked for a bit more, mean saturation of daytime scenes +6 %) (flat boost; the footage is desaturated overall).
 * **Dark scenes lifted** (night, interiors): luma is measured on 4 frames per clip segment;
   if mean luma < 0.30 a gamma lift pulls it towards 0.30, capped at gamma 1.9. Bright scenes
   get none. Highlights are untouched. A black-point offset (0.07 x (gamma-1)) keeps the deepest
