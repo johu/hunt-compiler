@@ -241,18 +241,29 @@ def grade_params(cfg, mean, std):
     if mean < G["target_luma"]:
         gamma = min(G["gamma_max"], math.log(max(mean, 0.02)) / math.log(G["target_luma"]))
     contrast = 1.0
-    if std < G["flat_std"]:
+    if std < G["flat_std"] and mean >= G["flat_min_luma"]:   # fog = flat but bright; dark != flat
         contrast = min(G["contrast_max"], (G["flat_std"] / max(std, 0.02)) ** 0.6)
     return round(gamma, 2), round(contrast, 2), G["saturation"]
 
 
 def grade_vf(g):
-    return f"eq=contrast={g[1]}:gamma={g[0]}:saturation={g[2]}" if g else None
+    """Range-aware YUV grade via lutyuv (eq would lift black to gray).
+    y' = 16 + 219 * (((x^(1/g) - b)/(1-b) - 0.5) * c + 0.5), b = 0.07*(g-1), x = (y-16)/219; uv scaled by sat."""
+    if not g:
+        return None
+    gamma, contrast, sat = g
+    b = round(0.07 * (gamma - 1), 4)          # black point rises with the lift so deep shadows stay deep
+    y = (f"clip(16+219*(((pow(max((val-16)/219\\,0)\\,{1 / gamma:.4f})-{b})/{1 - b}-0.5)*{contrast}+0.5)\\,16\\,235)")
+    c = f"clip(128+(val-128)*{sat}\\,16\\,240)"
+    return f"lutyuv=y='{y}':u='{c}':v='{c}'"
+
+
+GRADE_REV = 3   # bump when the grade changes (drops cached segments)
 
 
 def scene_key(cfg, sc):
     return h8([(c.path.name, round(t0, 3), round(t1, 3)) for c, t0, t1 in sc.segs],
-              cfg["video"], cfg["transition"]["fade_s"], sc.grade, cfg["grade"])
+              cfg["video"], cfg["transition"]["fade_s"], sc.grade, cfg["grade"], GRADE_REV)
 
 
 # --- cards ---

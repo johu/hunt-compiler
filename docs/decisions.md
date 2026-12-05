@@ -96,15 +96,22 @@ starts at 0:00 and the last one runs to the end.
 
 ## Colour grade *(code: `scene_stats`, `grade_params`, `[grade]`)*
 Hunt looks washed out and night/fog scenes are hard to see (feedback round 5). Grade is applied
-per scene in the scene encode (`eq` filter on the YUV frames, no colour-space conversion), and
-to the thumbnail frame:
+per scene in the scene encode, and to the thumbnail frame, as one range-aware `lutyuv` filter on
+the YUV frames (no colour-space conversion). Not `eq`: its gamma treats studio-range black
+(Y=16) as 16/255 and lifts blacks into a milky haze (first attempt, rejected).
 * **Saturation x1.20** on every scene (flat boost; the footage is desaturated overall).
 * **Dark scenes lifted** (night, interiors): luma is measured on 4 frames per clip segment;
   if mean luma < 0.30 a gamma lift pulls it towards 0.30, capped at gamma 1.9. Bright scenes
-  get none. Highlights are untouched (gamma only moves midtones/shadows).
-* **Flat scenes get contrast** (fog/haze): if luma std < 0.11, contrast up to x1.35.
+  get none. Highlights are untouched. A black-point offset (0.07 x (gamma-1)) keeps the deepest
+  shadows deep after the lift.
+* **Flat scenes get contrast** (fog/haze): if luma std < 0.11 **and** mean luma >= 0.25, contrast
+  up to x1.35. The brightness condition matters: a dark scene also has low std, and contrast
+  pivoting at mid-grey crushed it (first attempt: brightness went *down*).
 * Calibrated on 70 random clips: median mean luma 0.27, 5 % below 0.09 (night), median std 0.14,
   flattest 0.045. `plan` prints `grade gX cY` per scene so the effect is visible before encoding.
+* Result on cyclone (night interior): mean luma 0.083 -> 0.220, deepest 2 % of pixels 0.023 -> 0.106;
+  bright daytime scene unchanged in brightness, more saturated; autumn scene +15 % brightness.
+* Changing the grade maths? Bump `GRADE_REV` in `huntcomp.py`, otherwise cached segments are reused.
 * Limits: 8-bit lifting amplifies noise/banding a little in very dark scenes; the lift is capped
   for that reason. Tune `gamma_max`, `target_luma`, `saturation` in `config.toml`.
 

@@ -71,7 +71,8 @@ Quick test of a big directory: `huntcomp DIR all --limit 5 --out /tmp/hc_test`.
 * The `ffmpeg` filter graph and encoder flags are in `huntcomp.py` (`render_scene`,
   `venc`, `mix_parts`). Change values in `config.toml` first; touch code only for new
   behaviour. Segment filenames embed a hash of their inputs, so config changes that
-  affect video re-render only the affected segments.
+  affect video re-render only the affected segments. **Exception:** if you change filter *maths*
+  in code (e.g. `grade_vf`), bump `GRADE_REV`, or old cached segments are silently reused.
 * Re-running a stage resumes: finished segments/music files are skipped.
 
 ## Ask the user before

@@ -23,6 +23,7 @@ saturation   = 1.20         # all scenes
 target_luma  = 0.30         # scenes with mean luma below this are lifted (gamma) towards it ...
 gamma_max    = 1.9          # ... but never more than this (night)
 flat_std     = 0.11         # scenes with luma std below this (fog, haze) get extra contrast ...
+flat_min_luma = 0.25        # ... but not for dark scenes, contrast would crush them
 contrast_max = 1.35         # ... up to this
 
 [overlap]                   # NVIDIA highlights pad every kill with seconds before/after
