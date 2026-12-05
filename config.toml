@@ -108,3 +108,7 @@ timezone         = "Europe/Berlin"
 first_publish    = "2026-12-05 18:00"    # local time of the first release, then every interval_days
 interval_days    = 3
 order            = "alphabetical"        # release order: alphabetical | manifest
+
+[cleanup]                   # see cleanup.py / docs/cleanup.md
+hold_days    = 30
+pending_root = "~/videos/_pending_delete"   # same filesystem as the clips, so moves are instant

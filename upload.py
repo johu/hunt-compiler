@@ -312,4 +312,5 @@ def main():
         cmd_verify(cfg)
 
 
-main()
+if __name__ == "__main__":
+    main()

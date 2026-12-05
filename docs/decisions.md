@@ -95,6 +95,11 @@ only by `verify` (processed + duration matches). The pipeline/uploader never del
 `first_publish` / `interval_days` in `config.toml` are **placeholders (2026-12-12 18:00, every 3 days)**
 until the user picks real values.
 
+## Cleanup (feedback round 6; details `docs/cleanup.md`)
+After a video is live and approved: **delete everything** (sources + compilation mp4; work files at once) after a
+**30-day hold** in `~/videos/_pending_delete/`. Two steps (`stage` moves, `purge` deletes), live YouTube check
+required, manifest-exact file lists, typed confirmation. YouTube is then the only copy (re-encoded) - accepted by the user.
+
 ## Description size (YouTube limit 5000 bytes)
 Chapters + credits can exceed it on big directories. Therefore: (1) at most `music_max_unique` = 12
 different songs per video (a seeded subset that is cycled), which bounds the credit block; (2) chapters

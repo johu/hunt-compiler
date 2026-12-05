@@ -40,8 +40,10 @@ behaviour through `config.toml` and update `docs/decisions.md` when the user cha
 5. `mix` also writes `<video>.thumbnail.jpg` (re-run only that with `huntcomp DIR thumb`).
    Verify (see below), then tell the user the output path. Update nothing in `manifest.json`
    except what the pipeline writes; the user flips `uploaded` themselves.
-6. After a directory is verified and the user has uploaded it, `work/<dir>` may be deleted
-   (ask first - it is a deletion).
+6. Cleanup follows `docs/cleanup.md`: `cleanup.py plan` -> (user approves the live video) ->
+   `stage --confirm DIR --go` -> 30-day hold -> `purge --go`. **Never run `stage`/`purge --go` without the
+   user's explicit go-ahead for that directory.** User decided: delete everything after the hold.
+   `huntcomp DIR clean-work` removes stale tuning intermediates (dry run by default).
 
 A/B variants (e.g. grade strength): `huntcomp DIR all --saturation 1.4 --suffix " [sat 1.40]"` writes
 separate files next to the normal output and does not touch `manifest.json`.
@@ -81,7 +83,7 @@ Quick test of a big directory: `huntcomp DIR all --limit 5 --out /tmp/hc_test`.
 ## Ask the user before
 * running the whole library or any directory > ~40 GB,
 * changing a decision in `docs/decisions.md`,
-* deleting anything (including `work/`),
+* deleting anything (including `work/`; `clean-work --go`, `cleanup.py stage/purge --go`),
 * anything that talks to YouTube.
 
 ## Publishing

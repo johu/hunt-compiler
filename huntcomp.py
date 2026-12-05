@@ -540,6 +540,35 @@ def make_thumbnail(cfg, name, pi, nparts, psc, out_jpg, work):
     return clip, t
 
 
+def clean_work(cfg, name, parts, scenes, work, go):
+    """Delete cached segments the current settings no longer reference, plus mix files."""
+    seg_dir = work / "seg"
+    keep = set()
+    for sc in scenes:
+        keep.add(f"scene_{scene_key(cfg, sc)}.mkv")
+    for pi, psc in enumerate(parts, 1):
+        png = seg_dir / f"intro_{pi:02d}_{h8(intro_lines(cfg, name, pi, len(parts)), cfg['text'], cfg['intro'])}"
+        keep |= {png.name + ".mkv", png.name + ".png"}
+        o_png, o_mkv, _ = outro_spec(cfg, seg_dir)
+        keep |= {o_png.name, o_mkv.name}
+        for si, sc in enumerate(psc):
+            c_png, c_mkv, _, _, _ = card_spec(cfg, seg_dir, sc, sc.new_game or si == 0)
+            keep |= {c_png.name, c_mkv.name}
+    total = n = 0
+    for f in sorted(seg_dir.glob("*")) if seg_dir.exists() else []:
+        if f.name not in keep and f.is_file():
+            total += f.stat().st_size
+            n += 1
+            if go:
+                f.unlink()
+    for f in work.glob("mix_*.flac"):
+        total += f.stat().st_size; n += 1
+        if go:
+            f.unlink()
+    print(f"{'deleted' if go else 'would delete'} {n} stale file(s), {total / 1e9:.2f} GB"
+          + ("" if go else "   (add --go to delete)"))
+
+
 # --- main ---
 def load_clips(src, cache):
     clips = []
@@ -572,7 +601,7 @@ def split_parts(scenes, cfg):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("dir")
-    ap.add_argument("stage", choices=["plan", "segments", "mix", "thumb", "all"])
+    ap.add_argument("stage", choices=["plan", "segments", "mix", "thumb", "clean-work", "all"])
     ap.add_argument("--no-music", action="store_true", help="mix with original game gain, no music")
     ap.add_argument("--music-dir", help="override [paths].music_dir")
     ap.add_argument("--out", help="override [paths].output_root")
@@ -581,6 +610,7 @@ def main():
     ap.add_argument("--saturation", type=float, help="override [grade].saturation (for A/B comparisons)")
     ap.add_argument("--suffix", default="", help="append to output file names, e.g. ' [sat 1.40]'; "
                     "suffixed runs are not written to manifest.json")
+    ap.add_argument("--go", action="store_true", help="clean-work: really delete (default: dry run)")
     ap.add_argument("--limit", type=int, help="only the first N scenes (quick test)")
     a = ap.parse_args()
 
@@ -624,6 +654,9 @@ def main():
         for o in sc.overlaps:
             print("       ", o)
     if a.stage == "plan":
+        return
+    if a.stage == "clean-work":
+        clean_work(cfg, name, parts, scenes, work, a.go)
         return
 
     seg_dir = work / "seg"
@@ -976,6 +1009,8 @@ def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips, on
         manifest[key_] = {**prev,
             "scenes": len(psc), "duration_s": round(D),
             "sources": [str(c.path) for sc in psc for c, _, _ in sc.segs],
+            "dropped": [str(c.path) for sc in psc for c, _ in sc.members
+                        if c.path not in {x[0].path for x in sc.segs}],   # fully overlapped, content is in the video
             "music": [u.name for u in used], "uploaded": prev.get("uploaded", False)}
         manifest_p.write_text(json.dumps(manifest, indent=1))
         print(f"  -> {mp4}")
