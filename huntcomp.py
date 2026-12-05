@@ -1,0 +1,580 @@
+#!/usr/bin/env python3
+"""Hunt: Showdown clip compiler: NVIDIA highlight clips to YouTube compilations.
+
+  huntcomp.py DIR plan             # show scenes, overlaps, versions
+  huntcomp.py DIR segments         # stage 1: encode intro, cards, scenes
+  huntcomp.py DIR mix [--no-music] # stage 2: music + final mp4 per part
+  huntcomp.py DIR all              # both stages
+
+Sources are never modified; settings live in config.toml.
+"""
+import argparse, bisect, datetime as dt, hashlib, json, os, random, re, subprocess, sys, tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parent
+TS = re.compile(r"(\d{4})\.(\d{2})\.(\d{2}) - (\d{2})\.(\d{2})\.(\d{2})")
+MUSIC_EXT = {".mp3", ".flac", ".ogg", ".opus", ".m4a", ".wav"}
+MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY",
+          "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"]
+
+
+def P(s):
+    return Path(os.path.expanduser(s))
+
+
+def load_cfg():
+    with open(ROOT / "config.toml", "rb") as f:
+        return tomllib.load(f)
+
+
+def run(cmd, **kw):
+    r = subprocess.run([str(c) for c in cmd], capture_output=True, text=True, **kw)
+    if r.returncode:
+        sys.exit(f"command failed: {' '.join(map(str, cmd))[:400]}\n{r.stderr[-1500:]}")
+    return r
+
+
+# --- probing ---
+@dataclass
+class Clip:
+    path: Path
+    ts: dt.datetime
+    dur: float
+    w: int
+    h: int
+    has_audio: bool
+    size: int
+
+
+def probe(path, cache):
+    key = f"{path}|{path.stat().st_mtime_ns}|{path.stat().st_size}"
+    if key in cache["probe"]:
+        return cache["probe"][key]
+    r = run(["ffprobe", "-v", "error", "-show_entries",
+             "stream=codec_type,width,height,duration:format=duration", "-of", "json", path])
+    j = json.loads(r.stdout)
+    v = next(s for s in j["streams"] if s["codec_type"] == "video")
+    audio = [s for s in j["streams"] if s["codec_type"] == "audio"]
+    durs = [float(x["duration"]) for x in [v] + audio if x.get("duration")]
+    dur = min(durs) if durs else float(j["format"]["duration"])
+    info = {"dur": dur, "w": v["width"], "h": v["height"], "has_audio": bool(audio)}
+    cache["probe"][key] = info
+    return info
+
+
+def parse_ts(name):
+    m = TS.search(name)
+    if not m:
+        return None
+    return dt.datetime(*map(int, m.groups()))
+
+
+def audio8k(path):
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vn", "-ac", "1",
+                        "-ar", "8000", "-f", "s16le", "-"], capture_output=True)
+    return np.frombuffer(r.stdout, dtype=np.int16).astype(np.float32)
+
+
+def loudness_lufs(path):
+    r = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-vn", "-af", "ebur128=peak=none",
+                        "-f", "null", "-"], capture_output=True, text=True)
+    m = re.findall(r"I:\s+(-?\d+\.\d+) LUFS", r.stderr)
+    return float(m[-1]) if m else None
+
+
+# --- overlap ---
+SR = 8000
+
+
+def best_lag(a, b, min_overlap_s):
+    """Return (lag in seconds where b[0] meets a, normalized correlation); lag may be negative."""
+    la, lb = len(a), len(b)
+    if la < SR or lb < SR:
+        return 0.0, 0.0
+    n = la + lb
+    N = 1 << (n - 1).bit_length()
+    c = np.fft.irfft(np.fft.rfft(a, N) * np.conj(np.fft.rfft(b, N)), N)
+    ca = np.concatenate([[0], np.cumsum(a.astype(np.float64) ** 2)])
+    cb = np.concatenate([[0], np.cumsum(b.astype(np.float64) ** 2)])
+    mino = int(min_overlap_s * SR)
+    # positive lags k: a[k:k+L], b[:L]
+    k = np.arange(0, la - mino + 1)
+    L = np.minimum(la - k, lb)
+    ea, eb = ca[k + L] - ca[k], cb[L]
+    ncc_p = c[k] / np.sqrt(ea * eb + 1e-9)
+    # negative lags -m: a[:L], b[m:m+L]
+    m_ = np.arange(1, lb - mino + 1)
+    L2 = np.minimum(la, lb - m_)
+    ea2, eb2 = ca[L2], cb[m_ + L2] - cb[m_]
+    ncc_n = c[N - m_] / np.sqrt(ea2 * eb2 + 1e-9)
+    ip, ineg = int(np.argmax(ncc_p)), int(np.argmax(ncc_n)) if len(ncc_n) else 0
+    if len(ncc_n) and ncc_n[ineg] > ncc_p[ip]:
+        return -(m_[ineg]) / SR, float(ncc_n[ineg])
+    return k[ip] / SR, float(ncc_p[ip])
+
+
+# --- planning ---
+@dataclass
+class Scene:
+    members: list = field(default_factory=list)   # [(Clip, offset_s)]
+    segs: list = field(default_factory=list)      # [(Clip, t0, t1)]
+    dur: float = 0.0
+    start: dt.datetime = None
+    version: str = ""
+    overlaps: list = field(default_factory=list)  # human readable
+
+
+def hunt_version(day, versions):
+    dates = [v["date"] for v in versions]
+    i = bisect.bisect_right(dates, day.isoformat()) - 1
+    return versions[i]["version"] if i >= 0 else ""
+
+
+def build_scenes(clips, cfg, cache, versions):
+    ocfg = cfg["overlap"]
+    scenes = []
+    for clip in clips:
+        placed = False
+        if scenes:
+            sc = scenes[-1]
+            for mem, off in reversed(sc.members[-3:]):
+                gap = (clip.ts - mem.ts).total_seconds()
+                if gap > mem.dur + ocfg["name_window_s"] + 10:
+                    continue
+                a = audio8k_cached(mem, cache)
+                b = audio8k_cached(clip, cache)
+                lag, ncc = best_lag(a, b, ocfg["min_overlap_s"])
+                if 0.3 <= ncc < ocfg["min_correlation"]:
+                    sc.overlaps.append(f"NEAR MISS (not merged): {clip.ts:%H:%M:%S} vs "
+                                       f"{mem.ts:%H:%M:%S} ncc {ncc:.2f} - review manually")
+                if ncc >= ocfg["min_correlation"]:
+                    new_off = off + lag
+                    if new_off < 0:
+                        sc.members = [(m, o - new_off) for m, o in sc.members]
+                        new_off = 0.0
+                    sc.members.append((clip, new_off))
+                    sc.overlaps.append(f"{clip.ts:%H:%M:%S} overlaps "
+                                       f"{mem.ts:%H:%M:%S} (offset {lag:+.2f}s, ncc {ncc:.2f})")
+                    placed = True
+                    break
+        if not placed and scenes and ocfg["merge_gap_s"] > 0:
+            sc = scenes[-1]
+            mem, off = sc.members[-1]
+            if 0 <= (clip.ts - mem.ts).total_seconds() - mem.dur <= ocfg["merge_gap_s"]:
+                sc.members.append((clip, max(off + mem.dur, 0)))
+                placed = True
+        if not placed:
+            scenes.append(Scene(members=[(clip, 0.0)]))
+    for sc in scenes:
+        cursor = 0.0
+        for clip, off in sorted(sc.members, key=lambda x: x[1]):
+            if off + clip.dur <= cursor + 0.02:
+                sc.overlaps.append(f"{clip.ts:%H:%M:%S} fully contained, dropped")
+                continue
+            t0 = max(0.0, cursor - off)
+            sc.segs.append((clip, t0, clip.dur))
+            cursor = off + clip.dur
+        sc.dur = sum(t1 - t0 for _, t0, t1 in sc.segs)
+        first = sc.segs[0][0]
+        sc.start = first.ts
+        sc.version = hunt_version(first.ts.date(), versions)
+    return scenes
+
+
+_a8 = {}
+
+
+def audio8k_cached(clip, cache):
+    k = str(clip.path)
+    if k not in _a8:
+        if len(_a8) > 6:
+            _a8.clear()
+        _a8[k] = audio8k(clip.path)
+    return _a8[k]
+
+
+# --- cards ---
+def tracked_width(text, font, tracking):
+    return sum(font.getlength(ch) for ch in text) + tracking * (len(text) - 1)
+
+
+def draw_tracked(d, text, font, cx, baseline, tracking, fill):
+    x = cx - tracked_width(text, font, tracking) / 2
+    for ch in text:
+        d.text((x, baseline), ch, font=font, fill=fill, anchor="ls")
+        x += font.getlength(ch) + tracking
+
+
+def make_card(cfg, path, lines, accent_line=None):
+    """lines: [(text, size_key, tracking_key, color)], centered as a block."""
+    W, H = cfg["video"]["width"], cfg["video"]["height"]
+    tcfg = cfg["text"]
+    img = Image.new("RGB", (W, H), (0, 0, 0))
+    d = ImageDraw.Draw(img)
+    fpath = ROOT / tcfg["font"]
+    items, total = [], 0
+    for text, skey, tkey, color in lines:
+        size = tcfg[skey]
+        font = ImageFont.truetype(str(fpath), size)
+        asc, desc = font.getmetrics()
+        items.append((text, font, size * tcfg[tkey], color, size))
+        total += size
+    gap = int(items[0][4] * 0.35)
+    line_h = 0
+    if accent_line:
+        line_h = 4
+        total += gap + line_h
+    total += gap * (len(items) - 1)
+    y = (H - total) / 2
+    for i, (text, font, tr, color, size) in enumerate(items):
+        base = y + size * 0.82          # 0.82 centers Bebas caps in the block
+        draw_tracked(d, text, font, W / 2, base, tr, color)
+        y += size + gap
+        if i == 0 and accent_line:
+            lw = int(accent_line)
+            d.rectangle([W / 2 - lw / 2, y - gap / 2, W / 2 + lw / 2, y - gap / 2 + line_h],
+                        fill=cfg["intro"]["accent"])
+            y += line_h + gap
+    path.parent.mkdir(parents=True, exist_ok=True)
+    img.save(path)
+
+
+def venc(cfg):
+    v = cfg["video"]
+    cs = v["colorspace"]
+    return ["-c:v", v["encoder"], "-preset", v["nvenc_preset"], "-tune", "hq", "-rc", "vbr",
+            "-cq", str(v["cq"]), "-b:v", "0", "-maxrate", v["maxrate"], "-bufsize", v["bufsize"],
+            "-profile:v", "high", "-pix_fmt", "yuv420p", "-g", str(v["fps"] * 2),
+            "-colorspace", cs, "-color_primaries", cs, "-color_trc", cs, "-color_range", "tv",
+            "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]
+
+
+def render_card(cfg, png, out, dur, fade_in, fade_out):
+    v = cfg["video"]
+    if out.exists():
+        return
+    tmp = out.with_suffix(".part.mkv")
+    run(["ffmpeg", "-y", "-v", "error", "-loop", "1", "-framerate", v["fps"], "-t", dur, "-i", png,
+         "-f", "lavfi", "-t", dur, "-i", "anullsrc=r=48000:cl=stereo",
+         "-vf", f"fade=t=in:st=0:d={fade_in},fade=t=out:st={dur - fade_out}:d={fade_out},format=yuv420p",
+         "-r", v["fps"], *venc(cfg), "-shortest", tmp])
+    tmp.rename(out)
+
+
+def render_scene(cfg, sc, out):
+    if out.exists():
+        return
+    v, f = cfg["video"], cfg["transition"]["fade_s"]
+    W, H, fps = v["width"], v["height"], v["fps"]
+    args, parts, labels = [], [], ""
+    for i, (clip, t0, t1) in enumerate(sc.segs):
+        args += ["-i", clip.path]
+        parts.append(f"[{i}:v]trim=start={t0:.4f}:end={t1:.4f},setpts=PTS-STARTPTS,fps={fps},"
+                     + ("" if (clip.w, clip.h) == (W, H) else
+                        f"scale={W}:{H}:force_original_aspect_ratio=decrease:flags=lanczos,"
+                        f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color=black,")
+                     + f"setsar=1,format=yuv420p[v{i}]")
+        if clip.has_audio:
+            parts.append(f"[{i}:a]atrim=start={t0:.4f}:end={t1:.4f},asetpts=PTS-STARTPTS,"
+                         f"aresample=48000,aformat=channel_layouts=stereo[a{i}]")
+        else:
+            parts.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={t1 - t0:.4f},asetpts=PTS-STARTPTS[a{i}]")
+        labels += f"[v{i}][a{i}]"
+    T = sc.dur
+    parts.append(f"{labels}concat=n={len(sc.segs)}:v=1:a=1[vc][ac]")
+    parts.append(f"[vc]fade=t=in:st=0:d={f},fade=t=out:st={T - f:.4f}:d={f}[vo]")
+    parts.append(f"[ac]afade=t=in:st=0:d={f},afade=t=out:st={T - f:.4f}:d={f}[ao]")
+    tmp = out.with_suffix(".part.mkv")
+    run(["ffmpeg", "-y", "-v", "error", *args, "-filter_complex", ";".join(parts),
+         "-map", "[vo]", "-map", "[ao]", "-r", fps, *venc(cfg), tmp])
+    tmp.rename(out)
+
+
+# --- helpers ---
+def fmt_t(t):
+    t = int(t)
+    h, r = divmod(t, 3600)
+    return f"{h}:{r // 60:02d}:{r % 60:02d}" if h else f"{r // 60}:{r % 60:02d}"
+
+
+def date_text(ts):
+    return f"{ts.day} {MONTHS[ts.month - 1]} {ts.year}"
+
+
+def short_date(ts):
+    return f"{ts.day} {MONTHS[ts.month - 1][:3].title()} {ts.year}"
+
+
+def weapon_display(name):
+    p = ROOT / "data/weapon_names.json"
+    over = json.loads(p.read_text()) if p.exists() else {}
+    return over.get(name, name.upper())
+
+
+def h8(*a):
+    return hashlib.sha1("|".join(map(str, a)).encode()).hexdigest()[:8]
+
+
+def vdur(path):
+    return float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                      "-of", "csv=p=0", path]).stdout.strip())
+
+
+# --- main ---
+def load_clips(src, cache):
+    clips = []
+    for f in sorted(src.glob("*.mp4")):
+        ts = parse_ts(f.name)
+        if not ts:
+            print(f"skip (no timestamp): {f.name}")
+            continue
+        i = probe(f, cache)
+        clips.append(Clip(f, ts, i["dur"], i["w"], i["h"], i["has_audio"], f.stat().st_size))
+    clips.sort(key=lambda c: (c.ts, c.path.name))
+    return clips
+
+
+def split_parts(scenes, cfg):
+    o = cfg["output"]
+    intro_s, card_s = cfg["intro"]["duration_s"], cfg["transition"]["card_s"]
+    parts, cur, dur, size = [], [], intro_s, 0.0
+    for sc in scenes:
+        sz = sum(c.size * (t1 - t0) / c.dur for c, t0, t1 in sc.segs)
+        add = sc.dur + card_s
+        if cur and (dur + add > o["max_hours"] * 3600 or size + sz > o["max_gb"] * 1e9):
+            parts.append(cur); cur, dur, size = [], intro_s, 0.0
+        cur.append(sc); dur += add; size += sz
+    if cur:
+        parts.append(cur)
+    return parts
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("dir")
+    ap.add_argument("stage", choices=["plan", "segments", "mix", "all"])
+    ap.add_argument("--no-music", action="store_true", help="mix with original game gain, no music")
+    ap.add_argument("--music-dir", help="override [paths].music_dir")
+    ap.add_argument("--out", help="override [paths].output_root")
+    ap.add_argument("--limit", type=int, help="only the first N scenes (quick test)")
+    a = ap.parse_args()
+
+    cfg = load_cfg()
+    if a.music_dir:
+        cfg["paths"]["music_dir"] = a.music_dir
+    if a.out:
+        cfg["paths"]["output_root"] = a.out
+    versions = json.loads((ROOT / "data/hunt_versions.json").read_text())["versions"]
+    src = Path(a.dir).expanduser().resolve()
+    name = src.name
+    work = P(cfg["paths"]["work_root"]) / name
+    work.mkdir(parents=True, exist_ok=True)
+    cpath = work / "cache.json"
+    cache = json.loads(cpath.read_text()) if cpath.exists() else {}
+    cache.setdefault("probe", {}); cache.setdefault("loud", {})
+
+    clips = load_clips(src, cache)
+    if not clips:
+        sys.exit("no clips")
+    scenes = build_scenes(clips, cfg, cache, versions)
+    if a.limit:
+        scenes = scenes[:a.limit]
+    cpath.write_text(json.dumps(cache))
+    parts = split_parts(scenes, cfg)
+
+    ndrop = len(clips) - sum(len(s.segs) for s in scenes)
+    print(f"{name}: {len(clips)} clips -> {len(scenes)} scenes, {len(parts)} part(s)"
+          f"{f' ({ndrop} fully-contained dropped)' if ndrop else ''}")
+    for i, sc in enumerate(scenes, 1):
+        tag = f"  scene {i:3d} {sc.start:%Y-%m-%d %H:%M:%S}  v{sc.version:<6} {sc.dur:6.1f}s  {len(sc.segs)} clip(s)"
+        print(tag)
+        for o in sc.overlaps:
+            print("       ", o)
+    if a.stage == "plan":
+        return
+
+    seg_dir = work / "seg"
+    seg_dir.mkdir(exist_ok=True)
+    F, CARD, tf = cfg["transition"]["fade_s"], cfg["transition"]["card_s"], cfg["transition"]["card_text_fade_s"]
+    I = cfg["intro"]
+    W = cfg["video"]["width"]
+    nparts = len(parts)
+    index = []   # per part: list of (file, label|None)
+
+    if a.stage in ("segments", "all"):
+        total = sum(len(p) for p in parts)
+        n = 0
+        for pi, psc in enumerate(parts, 1):
+            lines = [(weapon_display(name), "intro_size", "intro_tracking", "#FFFFFF")]
+            if nparts > 1:
+                lines.append((f"PART {pi:02d}", "version_size", "version_tracking", cfg["text"]["version_color"]))
+            png = seg_dir / f"intro_{pi:02d}_{h8(lines, cfg['text'], cfg['intro'])}.png"
+            if not png.exists():
+                make_card(cfg, png, lines, accent_line=W * 0.12)
+            render_card(cfg, png, png.with_suffix(".mkv"), I["duration_s"], I["fade_in_s"], I["fade_out_s"])
+            for sc in psc:
+                n += 1
+                dtxt = [(date_text(sc.start), "date_size", "date_tracking", "#FFFFFF")]
+                if sc.version:
+                    dtxt.append((f"HUNT: SHOWDOWN  \u00b7  UPDATE {sc.version}", "version_size",
+                                 "version_tracking", cfg["text"]["version_color"]))
+                cpng = seg_dir / f"card_{h8(dtxt, cfg['text'])}.png"
+                if not cpng.exists():
+                    make_card(cfg, cpng, dtxt)
+                render_card(cfg, cpng, cpng.with_suffix(f".{h8(CARD, tf, cfg['video'])}.mkv"), CARD, tf, tf)
+                key = h8([(c.path.name, round(t0, 3), round(t1, 3)) for c, t0, t1 in sc.segs],
+                         cfg["video"], F)
+                out = seg_dir / f"scene_{key}.mkv"
+                print(f"[{n}/{total}] {sc.start:%Y-%m-%d %H:%M} ({sc.dur:.1f}s)", flush=True)
+                render_scene(cfg, sc, out)
+
+    if a.stage in ("mix", "all"):
+        mix_parts(cfg, name, parts, work, seg_dir, a.no_music, cache, cpath, clips)
+
+
+def music_tracks(cfg):
+    md = P(cfg["paths"]["music_dir"])
+    return sorted(p for p in md.rglob("*") if p.suffix.lower() in MUSIC_EXT) if md.exists() else []
+
+
+def game_ref_lufs(clips, cache, cpath):
+    vals = []
+    for c in clips:
+        k = f"{c.path}|{c.size}"
+        if k not in cache["loud"]:
+            cache["loud"][k] = loudness_lufs(c.path)
+            cpath.write_text(json.dumps(cache))
+        if cache["loud"][k] is not None and cache["loud"][k] > -70:
+            vals.append(cache["loud"][k])
+    return float(np.mean(vals))
+
+
+def music_bed(cfg, tracks, seed, need_s, target_lufs, work):
+    A = cfg["audio"]
+    fade = A["music_fade_s"]
+    mdir = work / "music"
+    mdir.mkdir(exist_ok=True)
+    order = list(tracks)
+    random.Random(seed).shuffle(order)
+    files, total, i, used = [], 0.0, 0, []
+    while total < need_s + fade:
+        t = order[i % len(order)]
+        i += 1
+        dur = float(run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                         "-of", "csv=p=0", t]).stdout.strip())
+        out = mdir / f"{h8(t, t.stat().st_mtime_ns, round(target_lufs, 1), fade)}.wav"
+        if not out.exists():
+            run(["ffmpeg", "-y", "-v", "error", "-i", t, "-vn", "-af",
+                 f"loudnorm=I={target_lufs:.1f}:TP=-1.5:LRA=7,aresample=48000,"
+                 f"afade=t=in:st=0:d={fade},afade=t=out:st={dur - fade:.3f}:d={fade}",
+                 "-ac", "2", "-ar", "48000", out])
+        files.append(out); used.append(t); total += dur
+    lst = work / f"music_{h8(seed)}.txt"
+    lst.write_text("".join(f"file '{f}'\n" for f in files))
+    return lst, used
+
+
+def mix_parts(cfg, name, parts, work, seg_dir, no_music, cache, cpath, clips):
+    A, F, CARD, tf = cfg["audio"], cfg["transition"]["fade_s"], cfg["transition"]["card_s"], cfg["transition"]["card_text_fade_s"]
+    out_root = P(cfg["paths"]["output_root"]) / name
+    out_root.mkdir(parents=True, exist_ok=True)
+    manifest_p = P(cfg["paths"]["output_root"]) / "manifest.json"
+    manifest = json.loads(manifest_p.read_text()) if manifest_p.exists() else {}
+    tracks = [] if no_music else music_tracks(cfg)
+    credits = {}
+    cp = P(cfg["paths"]["music_dir"]) / "credits.json"
+    if cp.exists():
+        credits = json.loads(cp.read_text())
+    if not no_music and not tracks:
+        sys.exit(f"no music found in {cfg['paths']['music_dir']} - add tracks or pass --no-music")
+    ref = None if no_music else game_ref_lufs(clips, cache, cpath)
+    if ref is not None:
+        print(f"game reference loudness: {ref:.1f} LUFS -> music target {ref + A['music_offset_db']:.1f} LUFS")
+
+    for pi, psc in enumerate(parts, 1):
+        # sequence of files + chapters
+        lines = [(weapon_display(name), "intro_size", "intro_tracking", "#FFFFFF")]
+        if len(parts) > 1:
+            lines.append((f"PART {pi:02d}", "version_size", "version_tracking", cfg["text"]["version_color"]))
+        intro = next(seg_dir.glob(f"intro_{pi:02d}_{h8(lines, cfg['text'], cfg['intro'])}.mkv"))
+        seq, chapters, t = [intro], [(0.0, "Intro")], vdur(intro)
+        for sc in psc:
+            dtxt = [(date_text(sc.start), "date_size", "date_tracking", "#FFFFFF")]
+            if sc.version:
+                dtxt.append((f"HUNT: SHOWDOWN  \u00b7  UPDATE {sc.version}", "version_size",
+                             "version_tracking", cfg["text"]["version_color"]))
+            card = seg_dir / f"card_{h8(dtxt, cfg['text'])}.{h8(CARD, tf, cfg['video'])}.mkv"
+            key = h8([(c.path.name, round(t0, 3), round(t1, 3)) for c, t0, t1 in sc.segs],
+                     cfg["video"], F)
+            scene = seg_dir / f"scene_{key}.mkv"
+            for f in (card, scene):
+                if not f.exists():
+                    sys.exit(f"missing segment {f.name} - run the 'segments' stage first")
+            chapters.append((t, f"{short_date(sc.start)} \u00b7 Update {sc.version}" if sc.version
+                             else short_date(sc.start)))
+            seq += [card, scene]
+            t += vdur(card) + vdur(scene)
+        D = t
+        first, last = psc[0].start.date(), psc[-1].start.date()
+        base = f"{name} - part {pi:02d} ({first} to {last})"
+        mp4 = out_root / f"{base}.mp4"
+        lst = work / f"concat_{pi:02d}.txt"
+        lst.write_text("".join(f"file '{f}'\n" for f in seq))
+
+        used = []
+        if no_music:
+            fc = "[0:a]anull[aout]"
+            inputs = ["-f", "concat", "-safe", "0", "-i", lst]
+        else:
+            bed, used = music_bed(cfg, tracks, f"{name}-{pi}", D, ref + A["music_offset_db"], work)
+            inputs = ["-f", "concat", "-safe", "0", "-i", lst, "-f", "concat", "-safe", "0", "-i", bed]
+            fm = A["music_fade_s"]
+            fc = (f"[0:a]volume={A['game_gain_db']}dB,asplit=2[g1][g2];"
+                  f"[1:a]atrim=0:{D:.3f},afade=t=in:st=0:d={fm},afade=t=out:st={D - fm * 1.5:.3f}:d={fm * 1.5}[m];"
+                  f"[m][g2]sidechaincompress=threshold={A['duck_threshold']}:ratio={A['duck_ratio']}:"
+                  f"attack={A['duck_attack_ms']}:release={A['duck_release_ms']}[md];"
+                  f"[g1][md]amix=inputs=2:duration=first:normalize=0[aout]")
+        print(f"mixing part {pi}/{len(parts)} -> {mp4.name} ({fmt_t(D)})", flush=True)
+        # pass 1: mix the audio to flac
+        mixf = work / f"mix_{pi:02d}.flac"
+        run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", fc, "-map", "[aout]",
+             "-t", f"{D:.3f}", "-c:a", "flac", mixf])
+        # pass 2: measure, then normalize loudness linearly
+        tgt = A["final_lufs"]
+        m = run(["ffmpeg", "-nostats", "-i", mixf, "-af",
+                 f"loudnorm=I={tgt}:TP=-1.5:LRA=20:print_format=json", "-f", "null", "-"])
+        j, _ = json.JSONDecoder().raw_decode(m.stderr[m.stderr.rindex("{"):])
+        ln = (f"loudnorm=I={tgt}:TP=-1.5:LRA=20:measured_I={j['input_i']}:measured_TP={j['input_tp']}:"
+              f"measured_LRA={j['input_lra']}:measured_thresh={j['input_thresh']}:"
+              f"offset={j['target_offset']}:linear=true,aresample=48000")
+        print(f"  mix loudness {j['input_i']} LUFS -> {tgt} LUFS", flush=True)
+        tmp = mp4.with_suffix(".part.mp4")
+        run(["ffmpeg", "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", mixf,
+             "-af", ln, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
+             "-b:a", A["aac_bitrate"], "-t", f"{D:.3f}", "-movflags", "+faststart", "-f", "mp4", tmp])
+        tmp.rename(mp4)
+
+        # description helper
+        desc = [f"{weapon_display(name)} - Hunt: Showdown highlights", ""]
+        desc += [f"{fmt_t(ct)} {label}" for ct, label in chapters]
+        vs = sorted({sc.version for sc in psc if sc.version})
+        if vs:
+            desc += ["", "Game versions in this video: " + ", ".join(vs)]
+        cr = sorted({credits[u.name] for u in used if u.name in credits})
+        if cr:
+            desc += ["", "Music:"] + cr
+        mp4.with_suffix(".description.txt").write_text("\n".join(desc) + "\n")
+        manifest[f"{name}/{mp4.name}"] = {
+            "scenes": len(psc), "duration_s": round(D),
+            "sources": [str(c.path) for sc in psc for c, _, _ in sc.segs],
+            "music": [u.name for u in used], "uploaded": False}
+        manifest_p.write_text(json.dumps(manifest, indent=1))
+        print(f"  -> {mp4}")
+
+
+if __name__ == "__main__":
+    main()

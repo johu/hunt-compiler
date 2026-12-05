@@ -1,0 +1,60 @@
+# All settings; the reasons are in docs/decisions.md.
+
+[paths]
+clips_root   = "~/videos/hunt_clips"
+output_root  = "~/videos/compilations"
+work_root    = "~/src/hunt-compiler/work"      # intermediates; safe to delete after upload
+music_dir    = "~/src/hunt-compiler/music"     # user-supplied royalty-free tracks
+
+[video]
+width  = 2560
+height = 1440
+fps    = 60
+colorspace = "bt709"        # NVIDIA tags clips as smpte170m (BT.601); content is HD/BT.709
+encoder = "h264_nvenc"
+nvenc_preset = "p5"
+cq = 20                     # quality (lower = better/bigger)
+maxrate = "50M"
+bufsize = "100M"
+
+[overlap]                   # NVIDIA highlights pad every kill with seconds before/after
+name_window_s   = 45        # compare only clips whose timestamps are this close
+min_overlap_s   = 1.5
+min_correlation = 0.70      # normalized audio cross-correlation to accept an overlap
+merge_gap_s     = 0.0       # >0: also merge clips separated by <= this gap into one scene
+
+[transition]
+fade_s   = 0.5              # scene fade out / fade in (game audio fades too)
+card_s   = 1.6              # black card between scenes showing date + version
+card_text_fade_s = 0.4
+
+[intro]
+duration_s = 3.0
+fade_in_s  = 0.8
+fade_out_s = 0.6
+accent     = "#E8E8E8"      # thin line colour
+
+[text]
+font = "fonts/BebasNeue-Regular.ttf"
+intro_size      = 190
+intro_tracking  = 0.28      # letter spacing as fraction of font size
+date_size       = 120
+date_tracking   = 0.12
+version_size    = 56
+version_tracking = 0.30
+version_color   = "#9A9A9A"
+
+[audio]
+game_gain_db       = -9     # in-game sound relative to original
+music_offset_db    = -16    # music loudness relative to the ORIGINAL game loudness (LUFS)
+music_fade_s       = 2.5    # fade in/out of each music track and the whole bed
+duck_threshold     = 0.04   # sidechain (linear). Lower = ducks more often
+duck_ratio         = 2.5    # light ducking
+duck_attack_ms     = 15
+duck_release_ms    = 500
+final_lufs         = -16    # loudness target after mixing (YouTube reference is -14)
+aac_bitrate        = "320k"
+
+[output]
+max_hours = 10
+max_gb    = 200

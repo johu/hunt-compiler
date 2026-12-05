@@ -1,0 +1,84 @@
+# Hunt clip compiler - agent setup
+
+You are helping the user turn NVIDIA Highlights clips of *Hunt: Showdown* into polished
+YouTube compilations, one set per weapon directory, so the user can upload them and later
+free disk space. **The user uploads manually. You never upload and never delete sources.**
+
+## Layout
+
+```
+~/videos/hunt_clips/<weapon>/*.mp4   SOURCES (read-only to you). 35 dirs, 4,890 clips, 719 GB
+~/videos/compilations/<weapon>/      OUTPUT: part videos + .description.txt; manifest.json
+~/src/hunt-compiler/                 this project (ordinary git repo, NOT dotfiles/cfg)
+  huntcomp.py      the pipeline (plan | segments | mix | all)
+  config.toml      every tunable decision (levels, fades, text, encode)
+  data/            hunt_versions.json (date -> game version), weapon_names.json (intro overrides)
+  docs/            decisions.md (what/why), hunt-versions.md, music-sources.md
+  music/           user-supplied royalty-free tracks + credits.json
+  fonts/           Bebas Neue (OFL)
+  work/            intermediates (segments, caches); safe to delete; large
+  .venv/           numpy, scipy, pillow  (run everything with .venv/bin/python)
+```
+
+`~/.local/bin/huntcomp DIR STAGE` is a shim for the same script.
+
+## Read first
+`docs/decisions.md` records every user-approved decision. Do not re-litigate them; change
+behaviour through `config.toml` and update `docs/decisions.md` when the user changes a decision.
+
+## Standard workflow for one directory
+
+1. `huntcomp DIR plan` - prints scenes, overlaps (`overlaps ... ncc 0.97`), dropped clips,
+   `NEAR MISS` pairs and game versions. Show the user a summary; flag near misses.
+2. Check disk: `df -h /home` and `du -sh work`. Compilations duplicate source size
+   (~1:1) plus ~1:1 for `work/` intermediates. Never queue several large dirs at once
+   without checking free space (about 690 GB free at setup; winfield alone is 145 GB).
+3. `huntcomp DIR segments` (long-running -> run in background, e.g. `nohup ... &`, poll
+   the log; NVENC-bound ~1.7x realtime, ~15 s per 25 s scene on the RTX 3080).
+4. `huntcomp DIR mix` (needs music in `music/`; use `--no-music` only for previews).
+5. Verify (see below), then tell the user the output path. Update nothing in `manifest.json`
+   except what the pipeline writes; the user flips `uploaded` themselves.
+6. After a directory is verified and the user has uploaded it, `work/<dir>` may be deleted
+   (ask first - it is a deletion).
+
+Quick test of a big directory: `huntcomp DIR all --limit 5 --out /tmp/hc_test`.
+
+## Verification checklist (do before reporting a result)
+
+* Duration of mp4 == intro + sum(cards + scenes) (the `mix` stage prints it).
+* Streams: h264 2560x1440 60fps bt709 + aac. `ffprobe` it.
+* Loudness ~ -16 LUFS (`ffmpeg -i f -af ebur128=peak=true -f null -`), peak <= -1 dBFS.
+* Extract frames (intro, a date card, a fade-in, an overlap join) into a contact sheet and
+  look at them (`read` the png). Text must be centred and readable.
+* For overlap joins check the audio for clicks if anything looks off (see past check:
+  max sample jump near the join vs. normal signal).
+
+## Rules / gotchas
+
+* **Never** modify, move or delete anything under `~/videos/hunt_clips`.
+* Do not invent music. Only tracks in `music/` (royalty-free; see `docs/music-sources.md`).
+  `~/music` is copyrighted label music - do not use it.
+* Hunt versions come from the wiki-scraped table only. Clips newer than the last table
+  entry get the last known version - extend the table first
+  (`docs/hunt-versions.md` has the scrape recipe; the wiki needs a full browser User-Agent).
+* `snippets/` contains clips without a `YYYY.MM.DD - HH.MM.SS` timestamp in their name
+  (e.g. `AT-cm-....mp4`); the pipeline skips such files with a message. Ask the user how
+  to treat that directory instead of guessing an order.
+* Long commands: use background jobs + log files. Large outputs: summarise (the
+  context-mode tools `ctx_execute` / `ctx_search` keep raw output out of the chat).
+* The `ffmpeg` filter graph and encoder flags are in `huntcomp.py` (`render_scene`,
+  `venc`, `mix_parts`). Change values in `config.toml` first; touch code only for new
+  behaviour. Segment filenames embed a hash of their inputs, so config changes that
+  affect video re-render only the affected segments.
+* Re-running a stage resumes: finished segments/music files are skipped.
+
+## Ask the user before
+* running the whole library or any directory > ~40 GB,
+* changing a decision in `docs/decisions.md`,
+* deleting anything (including `work/`),
+* anything that talks to YouTube.
+
+## Open items
+* Music not supplied yet (user downloads from sources listed in `docs/music-sources.md`).
+* First fully-judged reference render: `cyclone`. After the user approves it, the same
+  settings apply to every directory.

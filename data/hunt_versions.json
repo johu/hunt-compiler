@@ -1,0 +1,165 @@
+{
+ "note": "Release date of each listed update per huntshowdown.wiki.gg (PC). A clip's version = latest entry with date <= clip date. Only updates listed here are used; hotfix builds (x.y.z.n) are not tracked.",
+ "versions": [
+  {
+   "version": "1.4.5",
+   "date": "2020-10-28",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.4.5"
+  },
+  {
+   "version": "1.4.6",
+   "date": "2020-11-04",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.4.6"
+  },
+  {
+   "version": "1.4.7",
+   "date": "2020-11-11",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.4.7"
+  },
+  {
+   "version": "1.4.8",
+   "date": "2020-12-14",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.4.8"
+  },
+  {
+   "version": "1.4.9",
+   "date": "2021-02-11",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.4.9"
+  },
+  {
+   "version": "1.5",
+   "date": "2021-03-09",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.5"
+  },
+  {
+   "version": "1.5.1",
+   "date": "2021-04-27",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.5.1"
+  },
+  {
+   "version": "1.5.2",
+   "date": "2021-05-19",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.5.2"
+  },
+  {
+   "version": "1.5.3",
+   "date": "2021-06-16",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.5.3"
+  },
+  {
+   "version": "1.6",
+   "date": "2021-07-20",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.6"
+  },
+  {
+   "version": "1.6.1",
+   "date": "2021-08-19",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.6.1"
+  },
+  {
+   "version": "1.6.2",
+   "date": "2021-10-12",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.6.2"
+  },
+  {
+   "version": "1.7",
+   "date": "2021-11-18",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.7"
+  },
+  {
+   "version": "1.7.1",
+   "date": "2021-12-07",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.7.1"
+  },
+  {
+   "version": "1.7.2",
+   "date": "2022-01-27",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.7.2"
+  },
+  {
+   "version": "1.8",
+   "date": "2022-03-16",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.8"
+  },
+  {
+   "version": "1.8.1",
+   "date": "2022-05-16",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.8.1"
+  },
+  {
+   "version": "1.9",
+   "date": "2022-07-13",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.9"
+  },
+  {
+   "version": "1.10",
+   "date": "2022-10-12",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.10"
+  },
+  {
+   "version": "1.11",
+   "date": "2022-12-07",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.11"
+  },
+  {
+   "version": "1.12",
+   "date": "2023-03-29",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.12"
+  },
+  {
+   "version": "1.12.1",
+   "date": "2023-04-20",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.12.1"
+  },
+  {
+   "version": "1.13",
+   "date": "2023-06-28",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.13"
+  },
+  {
+   "version": "1.13.1",
+   "date": "2023-08-23",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.13.1"
+  },
+  {
+   "version": "1.14",
+   "date": "2023-10-04",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.14"
+  },
+  {
+   "version": "1.14.1",
+   "date": "2023-11-29",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.14.1"
+  },
+  {
+   "version": "1.15",
+   "date": "2023-12-13",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.15"
+  },
+  {
+   "version": "1.15.1",
+   "date": "2024-02-14",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.15.1"
+  },
+  {
+   "version": "1.16",
+   "date": "2024-03-06",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.16"
+  },
+  {
+   "version": "1.16.1",
+   "date": "2024-05-08",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.16.1"
+  },
+  {
+   "version": "1.16.2",
+   "date": "2024-06-24",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/1.16.2"
+  },
+  {
+   "version": "2.0",
+   "date": "2024-08-15",
+   "url": "https://huntshowdown.wiki.gg/wiki/Update/2.0"
+  }
+ ]
+}
