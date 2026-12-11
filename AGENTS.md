@@ -77,9 +77,8 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
   video. `progress` holds the clips for the final progress video (see below). Both are copied into, never moved.
   When a weapon video is built, before its directory can be cleaned up, copy (`cp -n`, same file name, existing
   files skipped) into `progress` every clip dated 2021-08-15 to 2021-08-22 (P100 day plus 7 days; the P100 day
-  itself also goes into `p100 day`) and every clip the user tagged `progress`. Tell the user what was copied.
-  Cleanup of a weapon directory must not start before this is done, and not before the user has been asked which
-  of its scenes to tag `progress`. Copied so far: cyclone, martini, centenial (week window); their tagging is open.
+  itself also goes into `p100 day`). Selection is by date only, the user is not asked per scene. Tell the user
+  what was copied. Cleanup of a weapon directory must not start before this is done.
 * Do not invent music. Only tracks in `music/` (royalty-free; see `docs/music-sources.md`).
   `~/music` is copyrighted label music - do not use it.
 * Hunt versions come from the wiki-scraped table only. Clips newer than the last table
@@ -104,13 +103,14 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
 * anything that talks to YouTube.
 
 ## Publishing
+Release slots: two videos per week, Wednesday and Sunday at 18:00 CET. Pass `--publish-at` for each upload and
+take the next free slot after the latest scheduled video.
 See `docs/publishing.md` (options researched; nothing automated; ask before anything that talks to YouTube).
 
 ## Progress video (built last)
 A chronological road-to-Prestige-100 video across all weapons, ending with the P100 day. It is built after every
 weapon directory, because its clips come from all of them.
-* Once a weapon video is done, and always before its cleanup, show the user the scenes and ask which belong in it
-  (milestones, firsts, notable games). Tag them `progress` and copy them into `progress` as above.
+* Clips are chosen by date (the P100 week) and copied into `progress` as above; no per-scene questions.
 * Budget: about 150 clips (24 GB) in `progress`, for a video of 10-15 minutes (about 36 clips of 25 s). Warn the
   user when the pool passes the budget.
 * Chapters are per period (year, update) instead of per game. It needs more music tracks than a weapon video.
