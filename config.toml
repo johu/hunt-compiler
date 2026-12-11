@@ -112,8 +112,8 @@ playlist         = "Hunt Showdown"      # existing playlist, found by title, nev
 made_for_kids    = false
 language         = "en"
 timezone         = "Europe/Berlin"
-first_publish    = "2026-12-05 18:00"    # local time of the first release, then every interval_days
-interval_days    = 3
+first_publish    = "2026-12-05 18:00"    # first release; its time of day is used for every slot
+weekdays         = [2, 6]                # release days, Monday = 0: Wednesday and Sunday
 order            = "alphabetical"        # release order: alphabetical | manifest
 
 [cleanup]                   # see cleanup.py / docs/cleanup.md

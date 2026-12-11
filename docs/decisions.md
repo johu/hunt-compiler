@@ -87,13 +87,13 @@ by `mix`/`all` or alone with `huntcomp DIR thumb`.
 
 ## Publishing *(code: `upload.py`, `[publish]`; details in `docs/publishing.md`)*
 User's decisions: upload **private with a scheduled public release date** (`publishAt`), releases
-**spread over days** (first date + every `interval_days`), **title without the word "highlights"**:
+**spread over days** (the next Wednesday or Sunday after the latest slot, `weekdays` in `config.toml`), **title without the word "highlights"**:
 `Hunt: Showdown | CYCLONE (2023)` (+ ` - Part NN` for multi-part), all videos into the **existing playlist
 "Hunt Showdown"** (found by title, never created). Category Gaming, not made for kids.
 Nothing uploads without `--go`; `plan` and a plain `upload` are read-only/dry runs. `uploaded: true` is set
 only by `verify` (processed + duration matches). The pipeline/uploader never deletes local files.
-`first_publish` / `interval_days` in `config.toml` are **placeholders (2026-12-12 18:00, every 3 days)**
-until the user picks real values.
+`first_publish` / `weekdays` in `config.toml` set the slots (Wednesday and Sunday, 18:00 CET)
+Existing uploads keep their slot.
 
 ## Cleanup (feedback round 6; details `docs/cleanup.md`)
 After a video is live and approved: **delete everything** (sources + compilation mp4; work files at once) after a

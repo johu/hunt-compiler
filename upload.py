@@ -46,12 +46,18 @@ def build_plan(cfg):
     pub = cfg["publish"]
     tz = ZoneInfo(pub["timezone"])
     first = dt.datetime.strptime(pub["first_publish"], "%Y-%m-%d %H:%M").replace(tzinfo=tz)
-    step = dt.timedelta(days=pub["interval_days"])
+    days = set(pub["weekdays"])
+
+    def next_slot(after):
+        d = after.date() + dt.timedelta(days=1)
+        while d.weekday() not in days:
+            d += dt.timedelta(days=1)
+        return dt.datetime.combine(d, first.timetz())
 
     keys = sorted(manifest) if pub["order"] == "alphabetical" else list(manifest)
     # earlier uploads keep their slot, new ones follow
     taken = [dt.datetime.fromisoformat(v["publish_at"]) for v in manifest.values() if v.get("publish_at")]
-    slot = (max(taken) + step) if taken else first
+    slot = next_slot(max(taken)) if taken else first
     plan = []
     for key in keys:
         m = manifest[key]
@@ -75,7 +81,7 @@ def build_plan(cfg):
             entry["publish_at"] = dt.datetime.fromisoformat(m["publish_at"])
         elif not m.get("youtube_id"):
             entry["publish_at"] = slot
-            slot += step
+            slot = next_slot(slot)
         plan.append(entry)
     return manifest, mp, plan
 
