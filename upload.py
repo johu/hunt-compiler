@@ -9,6 +9,8 @@
                                  upload a new copy of a video, the old one stays
   upload.py update-description [--only DIR] [--go]
                                  push the local description to the live video
+  upload.py reschedule --only DIR --publish-at 'YYYY-MM-DD HH:MM' [--go]
+                                 move the release of a video that is still private
   upload.py verify               check processing and duration, then mark uploaded
 
 Credentials live in ~/.config/hunt-compiler/, settings in [publish] of config.toml.
@@ -272,6 +274,37 @@ def cmd_update_description(cfg, only, go):
         print(f"  description updated (title kept: {sn['title']!r})")
 
 
+def cmd_reschedule(cfg, only, publish_at, go):
+    """Move the release of an unreleased video; public or past-due videos are refused."""
+    if not only or not publish_at:
+        sys.exit("reschedule needs --only DIR and --publish-at 'YYYY-MM-DD HH:MM'")
+    manifest, mp, plan = build_plan(cfg)
+    todo = [e for e in plan if e["manifest"].get("youtube_id") and e["key"].startswith(only + "/")]
+    if not todo:
+        sys.exit("no uploaded video for " + only)
+    tz = ZoneInfo(cfg["publish"]["timezone"])
+    new = dt.datetime.strptime(publish_at, "%Y-%m-%d %H:%M").replace(tzinfo=tz)
+    if new <= dt.datetime.now(tz) + dt.timedelta(minutes=30):
+        sys.exit(f"{new:%Y-%m-%d %H:%M} is in the past/too close")
+    utc = new.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    yt = service()
+    for e in todo:
+        vid = e["manifest"]["youtube_id"]
+        st = yt.videos().list(part="status", id=vid).execute()["items"][0]["status"]
+        if st["privacyStatus"] != "private" or "publishAt" not in st:
+            sys.exit(f"{e['key']} is already {st['privacyStatus']}, refusing")
+        print(f"- {e['title']}: {st['publishAt']} -> {utc}")
+        if not go:
+            print("  DRY RUN (add --go to apply)")
+            continue
+        st["publishAt"] = utc
+        yt.videos().update(part="status", body={"id": vid, "status": st}).execute()
+        m = manifest[e["key"]]
+        m.update(publish_at=new.isoformat(), publish_at_utc=utc)
+        mp.write_text(json.dumps(manifest, indent=1))
+        print("  rescheduled")
+
+
 def parse_duration(iso):
     """ISO 8601 duration in seconds; YouTube reports 'P0D' while processing, which gives 0."""
     import re
@@ -319,7 +352,7 @@ def cmd_verify(cfg):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["auth", "plan", "upload", "verify", "update-description"])
+    ap.add_argument("cmd", choices=["auth", "plan", "upload", "verify", "update-description", "reschedule"])
     ap.add_argument("--only", help="weapon directory name")
     ap.add_argument("--limit", type=int, default=1)
     ap.add_argument("--go", action="store_true", help="really upload (otherwise dry run)")
@@ -334,6 +367,8 @@ def main():
         cmd_plan(cfg)
     elif a.cmd == "upload":
         cmd_upload(cfg, a.only, a.limit, a.go, a.reupload, a.publish_at)
+    elif a.cmd == "reschedule":
+        cmd_reschedule(cfg, a.only, a.publish_at, a.go)
     elif a.cmd == "update-description":
         cmd_update_description(cfg, a.only, a.go)
     else:

@@ -103,7 +103,8 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
 * anything that talks to YouTube.
 
 ## Publishing
-Release slots: two videos per week, Wednesday and Sunday at 18:00 CET. Pass `--publish-at` for each upload and
+Release slots: two videos per week, Wednesday and Sunday at 18:00 CET. Pass `--publish-at` for each upload (move one
+later with `upload.py reschedule --only DIR --publish-at ... --go`) and
 take the next free slot after the latest scheduled video.
 See `docs/publishing.md` (options researched; nothing automated; ask before anything that talks to YouTube).
 
