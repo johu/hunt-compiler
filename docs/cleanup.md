@@ -30,7 +30,7 @@ Why not "keep compilations": they are ~87 % of the source size (cyclone 658 MB v
 
 ## Keep sets
 
-Before a directory is staged, clips dated 2021-08-15 to 2021-08-22 and clips tagged `progress` are copied into
+Before a directory is staged, every clip dated up to 2021-08-22 (before P100 plus 7 days after) is copied into
 `progress` (the P100 day also into `p100 day`), because the sources are deleted. See `AGENTS.md`.
 
 ## Tested

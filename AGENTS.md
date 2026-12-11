@@ -76,9 +76,9 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
 * Exception, keep sets: `p100 day` holds the clips of the day Prestige 100 was reached (2021-08-15) for a dedicated
   video. `progress` holds the clips for the final progress video (see below). Both are copied into, never moved.
   When a weapon video is built, before its directory can be cleaned up, copy (`cp -n`, same file name, existing
-  files skipped) into `progress` every clip dated 2021-08-15 to 2021-08-22 (P100 day plus 7 days; the P100 day
-  itself also goes into `p100 day`). Selection is by date only, the user is not asked per scene. Tell the user
-  what was copied. Cleanup of a weapon directory must not start before this is done.
+  files skipped) into `progress` every clip dated up to 2021-08-22: everything before the P100 day plus the 7 days
+  after it (the P100 day itself also goes into `p100 day`). Selection is by date only, the user is not asked per
+  scene. Tell the user what was copied. Cleanup of a weapon directory must not start before this is done.
 * Do not invent music. Only tracks in `music/` (royalty-free; see `docs/music-sources.md`).
   `~/music` is copyrighted label music - do not use it.
 * Hunt versions come from the wiki-scraped table only. Clips newer than the last table
@@ -112,8 +112,8 @@ See `docs/publishing.md` (options researched; nothing automated; ask before anyt
 A chronological road-to-Prestige-100 video across all weapons, ending with the P100 day. It is built after every
 weapon directory, because its clips come from all of them.
 * Clips are chosen by date (the P100 week) and copied into `progress` as above; no per-scene questions.
-* Budget: about 150 clips (24 GB) in `progress`, for a video of 10-15 minutes (about 36 clips of 25 s). Warn the
-  user when the pool passes the budget.
+* All clips up to 2021-08-22 are kept, about 1,600 clips and 250 GB in the library. This is far above the earlier
+  150-clip budget; the user decides later how many scenes the video uses.
 * Chapters are per period (year, update) instead of per game. It needs more music tracks than a weapon video.
 
 ## Code comments
