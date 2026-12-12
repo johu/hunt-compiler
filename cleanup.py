@@ -37,8 +37,8 @@ def du(p):
     return sum(f.stat().st_size for f in p.rglob("*") if f.is_file())
 
 
-def youtube_check(entries):
-    """Live check. Returns list of problems."""
+def youtube_check(entries, scheduled=False):
+    """Live check, returns problems. scheduled: a processed private video with a future publishAt passes."""
     yt = up.service()
     ids = [m["youtube_id"] for _, m in entries]
     r = yt.videos().list(part="status,contentDetails,processingDetails", id=",".join(ids)).execute()
@@ -52,7 +52,8 @@ def youtube_check(entries):
             continue
         st, pd = v["status"], v.get("processingDetails", {})
         dur = up.parse_duration(v["contentDetails"]["duration"])
-        if st.get("privacyStatus") != "public":
+        waiting = scheduled and st.get("privacyStatus") == "private" and st.get("publishAt")
+        if st.get("privacyStatus") != "public" and not waiting:
             probs.append(f"{key}: not public yet (privacy={st.get('privacyStatus')}, publishAt={st.get('publishAt')})")
         if pd.get("processingStatus") != "succeeded" or st.get("uploadStatus") != "processed":
             probs.append(f"{key}: not fully processed")
@@ -253,17 +254,20 @@ def main():
     ap.add_argument("dir", nargs="?")
     ap.add_argument("--confirm")
     ap.add_argument("--go", action="store_true")
+    ap.add_argument("--scheduled", action="store_true",
+                    help="accept processed videos that are private but scheduled to go public")
     a = ap.parse_args()
+    check = lambda entries: youtube_check(entries, a.scheduled)
     cfg = up.load_cfg()
     if a.cmd in ("plan", "stage", "restore") and not a.dir:
         sys.exit("directory name required")
     if a.cmd == "plan":
-        info, probs = gather(cfg, a.dir)
+        info, probs = gather(cfg, a.dir, check)
         if info is None:
             sys.exit(probs[0])
         show(info, probs, cfg)
     elif a.cmd == "stage":
-        cmd_stage(cfg, a.dir, a.confirm, a.go)
+        cmd_stage(cfg, a.dir, a.confirm, a.go, check)
     elif a.cmd == "restore":
         cmd_restore(cfg, a.dir, a.go)
     elif a.cmd == "purge":

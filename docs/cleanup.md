@@ -25,6 +25,7 @@ Why not "keep compilations": they are ~87 % of the source size (cyclone 658 MB v
 * every `*.mp4` in the source directory is known to the manifest (`sources` or `dropped`); unknown files
   (new clips, `snippets/`) make it refuse and list them
 * only the exact manifest files are moved, never a glob of the folder; the empty source dir is removed only if empty
+* `--scheduled` (opt-in per run, user's decision): a processed private video with a future `publishAt` also passes the public check
 * `--go` AND `--confirm <dir name>` both required; `purge` needs `--go`, only touches the holding folder, only after expiry
 * `cleanup.py` is never run by an agent without the user's explicit go-ahead per directory (see AGENTS.md)
 
