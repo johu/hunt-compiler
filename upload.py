@@ -3,7 +3,7 @@
 
   upload.py auth                 one-time Google sign-in, stores a token
   upload.py plan                 read-only preview of titles, schedule and checks
-  upload.py upload [--only DIR] [--limit N] [--publish-at 'YYYY-MM-DD HH:MM'] [--go]
+  upload.py upload [--only DIR] [--limit N] [--publish-at 'YYYY-MM-DD HH:MM'] [--max-mbit N] [--go]
                                  upload, set thumbnail, add to the playlist (dry run without --go)
   upload.py upload --reupload --only DIR [--publish-at 'YYYY-MM-DD HH:MM'] [--go]
                                  upload a new copy of a video, the old one stays
@@ -172,7 +172,7 @@ def find_playlist(yt, title):
             sys.exit(f"playlist '{title}' not found on this channel (I never create playlists automatically)")
 
 
-def upload_one(yt, cfg, e, playlist_id):
+def upload_one(yt, cfg, e, playlist_id, max_mbit=None):
     from googleapiclient.errors import HttpError
     from googleapiclient.http import MediaFileUpload
     pub = cfg["publish"]
@@ -184,12 +184,17 @@ def upload_one(yt, cfg, e, playlist_id):
         "status": {"privacyStatus": "private", "publishAt": publish_utc,
                    "selfDeclaredMadeForKids": pub["made_for_kids"], "embeddable": True},
     }
-    media = MediaFileUpload(str(e["mp4"]), mimetype="video/mp4", resumable=True, chunksize=128 * 1024 * 1024)
+    chunk = 4 * 1024 * 1024 if max_mbit else 128 * 1024 * 1024    # small chunks keep a limit smooth
+    media = MediaFileUpload(str(e["mp4"]), mimetype="video/mp4", resumable=True, chunksize=chunk)
     req = yt.videos().insert(part="snippet,status", body=body, media_body=media)
     resp, tries, t0 = None, 0, time.time()
     while resp is None:
         try:
             status, resp = req.next_chunk()
+            if max_mbit and status:      # sleep until the average rate is at most max_mbit
+                ahead = status.progress() * e["size_gb"] * 8000 / max_mbit - (time.time() - t0)
+                if ahead > 0:
+                    time.sleep(ahead)
             if status:
                 done = status.progress()
                 print(f"\r  uploading {done * 100:5.1f}%  {done * e['size_gb']:.1f}/{e['size_gb']:.1f} GB  "
@@ -215,7 +220,7 @@ def upload_one(yt, cfg, e, playlist_id):
     return vid, publish_utc
 
 
-def cmd_upload(cfg, only, limit, go, reupload=False, publish_at=None):
+def cmd_upload(cfg, only, limit, go, reupload=False, publish_at=None, max_mbit=None):
     manifest, mp, plan = build_plan(cfg)
     if reupload:
         # re-upload: needs --only, creates a new video, never deletes the old
@@ -246,7 +251,7 @@ def cmd_upload(cfg, only, limit, go, reupload=False, publish_at=None):
     playlist_id = find_playlist(yt, cfg["publish"]["playlist"])
     for e in todo:
         print(f"uploading {e['title']} ...", flush=True)
-        vid, pub_utc = upload_one(yt, cfg, e, playlist_id)
+        vid, pub_utc = upload_one(yt, cfg, e, playlist_id, max_mbit)
         m = manifest[e["key"]]
         if reupload:        # remember the replaced id; deleting it is up to the user
             m.setdefault("previous_youtube_ids", []).append(m["youtube_id"])
@@ -365,6 +370,7 @@ def main():
     ap.add_argument("--reupload", action="store_true",
                     help="upload a NEW copy of an already uploaded video (needs --only); the old one is NOT deleted")
     ap.add_argument("--publish-at", help="release time 'YYYY-MM-DD HH:MM' (local), overrides the planned slot")
+    ap.add_argument("--max-mbit", type=float, help="limit the upload speed to this many Mbit/s on average")
     a = ap.parse_args()
     cfg = load_cfg()
     if a.cmd == "auth":
@@ -372,7 +378,7 @@ def main():
     elif a.cmd == "plan":
         cmd_plan(cfg)
     elif a.cmd == "upload":
-        cmd_upload(cfg, a.only, a.limit, a.go, a.reupload, a.publish_at)
+        cmd_upload(cfg, a.only, a.limit, a.go, a.reupload, a.publish_at, a.max_mbit)
     elif a.cmd == "reschedule":
         cmd_reschedule(cfg, a.only, a.publish_at, a.go)
     elif a.cmd == "update-description":
