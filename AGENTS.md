@@ -79,6 +79,9 @@ Use the numbers from `plan`/the debug video (stable full-plan numbers). Tagged c
   files skipped) into `progress` every clip dated up to 2021-08-22: everything before the P100 day plus the 7 days
   after it (the P100 day itself also goes into `p100 day`). Selection is by date only, the user is not asked per
   scene. Tell the user what was copied. Cleanup of a weapon directory must not start before this is done.
+* `stretched` holds clips recorded in 4:3, either native (1920x1440) or stretched into a 2560x1440 file. When a
+  directory is reviewed, move native 4:3 clips there (`ffprobe` shows 1920x1440), never overwrite (`mv -n`) and
+  log the origin in `~/videos/compilations/stretched_moves.tsv`. Stretched 2560x1440 clips cannot be detected by size.
 * Do not invent music. Only tracks in `music/` (royalty-free; see `docs/music-sources.md`).
   `~/music` is copyrighted label music - do not use it.
 * Hunt versions come from the wiki-scraped table only. Clips newer than the last table
